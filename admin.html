@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Team portal | Kaleidoscope Studios Real Estate Media</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <nav><a class="brand" href="index.html"><img src="logo.png" alt=""><span>Kaleidoscope Studios Real Estate Media</span></a><span id="who" class="muted"></span><button id="out" class="btn sm ghost" hidden>Log out</button></nav>
+
+  <section id="login" class="panel" style="max-width:380px;margin:48px auto">
+    <h2>Team log in</h2>
+    <form id="lf"><label for="em">Email</label><input type="email" id="em" autocomplete="username" required>
+      <label for="pw">Password</label><input type="password" id="pw" autocomplete="current-password" required>
+      <div id="lerr"></div><p><button class="btn" type="submit">Log in</button></p></form>
+  </section>
+
+  <section id="app" hidden>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-t="jobs" aria-selected="true">Jobs</button>
+      <button role="tab" data-t="avail" aria-selected="false">Availability</button>
+      <button role="tab" data-t="pay" aria-selected="false">Pay</button>
+      <button role="tab" data-t="areas" aria-selected="false" id="tab-areas" hidden>Team &amp; areas</button>
+      <button role="tab" data-t="coupons" aria-selected="false" id="tab-coupons" hidden>Coupons</button>
+    </div>
+    <div id="msg"></div>
+
+    <div id="t-jobs">
+      <h2>Jobs, soonest due first</h2><div id="jobs"></div>
+      <h2 style="margin-top:40px">Calendar</h2>
+      <p class="muted"><span class="tag shoot" style="display:inline">Shoot</span> <span class="tag due" style="display:inline">Due</span> <span class="tag off" style="display:inline">Off</span></p>
+      <div id="jcal"></div>
+    </div>
+
+    <div id="t-avail" hidden>
+      <h2>Availability</h2>
+      <div id="who-pick" style="max-width:300px"><label for="mem">Photographer</label><select id="mem"></select></div>
+      <p class="muted">Click a date to mark the whole day off, or click it again to remove it. Customers can't book a photographer on days they're off.</p>
+      <div id="acal" class="avail"></div>
+    </div>
+
+    <div id="t-areas" hidden>
+      <h2>Service areas and extra charges</h2>
+      <div style="max-width:300px"><label for="am">Photographer</label><select id="am"></select></div>
+      <p class="muted">Tick the cities this photographer covers. Type any extra charge for a city (for example 5 for $5). The extra is added to the customer's price and paid to the photographer on top of their per-job pay.</p>
+      <div id="areas"></div>
+      <p><button class="btn" id="saveAreas" type="button">Save areas</button></p>
+      <div class="panel" style="margin-top:20px"><h3>Add a city</h3>
+        <form id="cf" class="row"><div><label for="cn">City</label><input type="text" id="cn" required></div>
+          <div><label for="cs">State (2 letters)</label><input type="text" id="cs" maxlength="2" value="WV" required></div>
+          <div><label for="cz">ZIP codes (comma separated)</label><input type="text" id="cz" placeholder="25411, 25422"></div>
+          <div><button class="btn" type="submit">Add city</button></div></form></div>
+    </div>
+
+    <div id="t-coupons" hidden>
+      <h2>Coupons</h2>
+      <p class="muted">Customers enter these on the order page. The discount comes off the total (photographer pay is not reduced). A coupon can never bring an order below $0.50.</p>
+      <div id="clist"></div>
+      <div class="panel" style="margin-top:20px"><h3>Add a coupon</h3>
+        <form id="cpf" class="row">
+          <div><label for="cc">Code</label><input type="text" id="cc" required></div>
+          <div><label for="ck">Type</label><select id="ck"><option value="percent">Percent off</option><option value="amount">Dollars off</option></select></div>
+          <div><label for="cv">Amount (10 = 10% or $10)</label><input type="number" id="cv" min="0.01" step="0.01" required></div>
+          <div><label for="ce">Expires (optional)</label><input type="date" id="ce"></div>
+          <div><label for="cm">Max uses (optional)</label><input type="number" id="cm" min="1" step="1"></div>
+          <div><button class="btn" type="submit">Add coupon</button></div></form></div>
+    </div>
+
+    <div id="t-pay" hidden><h2>Estimated pay</h2><div id="pay"></div></div>
+  </section>
+  <footer><span>© Kaleidoscope Studios Real Estate Media. Powered by Enevix</span><a href="index.html">Back to site</a></footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script>
+const g = (i) => document.getElementById(i);
+let me, members = [], orders = [], off = [], regions = [], mregs = [], coupons = [];
+const jst = { y: new Date().getFullYear(), m: new Date().getMonth() }, ast = { ...jst };
+const nameOf = (id) => members.find((m) => m.id === id)?.name ?? "";
+const say = (t, cls = "err") => (g("msg").innerHTML = t ? `<div class="msg ${cls}">${esc(t)}</div>` : "");
+const isOwner = () => me?.role === "owner";
+
+g("lf").onsubmit = async (e) => {
+  e.preventDefault();
+  const { error } = await sb.auth.signInWithPassword({ email: g("em").value, password: g("pw").value });
+  if (error) g("lerr").innerHTML = '<div class="msg err">Email or password is incorrect.</div>'; else start();
+};
+g("out").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+
+document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach((x) => x.setAttribute("aria-selected", x === b));
+  ["jobs", "avail", "pay", "areas", "coupons"].forEach((t) => (g("t-" + t).hidden = t !== b.dataset.t));
+}));
+
+async function start() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return;
+  const { data: ms } = await sb.from("team_members").select("*").order("name");
+  members = ms || [];
+  me = members.find((m) => m.email.toLowerCase() === session.user.email.toLowerCase());
+  g("login").hidden = true; g("out").hidden = false;
+  if (!me) { g("who").textContent = session.user.email; say("No team profile matches this login email. Ask the owner to add you."); g("app").hidden = false; return; }
+  g("who").textContent = `${me.name}${isOwner() ? " (owner)" : ""}`; g("app").hidden = false;
+  g("who-pick").hidden = !isOwner();
+  g("mem").innerHTML = members.map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join("");
+  g("mem").value = me.id; g("am").innerHTML = g("mem").innerHTML; g("tab-areas").hidden = !isOwner(); g("tab-coupons").hidden = !isOwner();
+  await load();
+}
+
+async function load() {
+  const [o, t, r, mr, cp] = await Promise.all([
+    sb.from("orders").select("*").in("status", ["paid", "completed"]).order("due_date"),
+    sb.from("time_off").select("*").order("off_date"),
+    isOwner() ? sb.from("regions").select("*").order("state").order("name") : { data: [] },
+    isOwner() ? sb.from("member_regions").select("*") : { data: [] },
+    isOwner() ? sb.from("coupons").select("*").order("created_at", { ascending: false }) : { data: [] }]);
+  orders = o.data || []; off = t.data || []; regions = r.data || []; mregs = mr.data || []; coupons = cp.data || [];
+  drawJobs(); drawJobCal(); drawAvail(); drawPay(); drawAreas(); drawCoupons();
+}
+
+function drawJobs() {
+  const today = todayET();
+  g("jobs").innerHTML = orders.length ? orders.map((o) => {
+    const done = o.status === "completed", late = !done && o.due_date < today;
+    return `<div class="job${late ? " late" : ""}">
+      <div><b>${esc(o.jobsite_address)}</b> <span class="pill${done ? " done" : ""}">${done ? "Completed" : "To do"}</span><br>
+        <span class="muted">${esc(o.customer_name)} · ${esc(o.customer_email)}${isOwner() ? " · " + esc(nameOf(o.assigned_member_id)) : ""}</span><br>
+        <span class="muted">Shoot ${o.scheduled_date} · ${o.sqft.toLocaleString()} sqft · ${esc(Object.keys(o.addons || {}).join(", ") || "no add-ons")}</span></div>
+      <div style="text-align:right"><span class="due">Due ${o.due_date}${late ? " (overdue)" : ""}</span><br><span class="muted">Pay ${$(o.estimated_payout_cents)}</span></div>
+      ${done ? `<div class="muted" style="grid-column:1/-1">Delivered: <a href="${esc(o.delivery_url)}" target="_blank" rel="noopener">download link</a></div>`
+        : `<form class="deliver" data-id="${o.id}"><input type="url" placeholder="https://… photo download link" required aria-label="Photo download link"><button class="btn sm" type="submit">Mark completed</button></form>`}
+    </div>`;
+  }).join("") : '<p class="muted">No jobs yet.</p>';
+  document.querySelectorAll(".deliver").forEach((f) => (f.onsubmit = async (e) => {
+    e.preventDefault(); const btn = f.querySelector("button"); btn.disabled = true;
+    const { data, error } = await sb.functions.invoke("complete-job", { body: { order_id: f.dataset.id, delivery_url: f.querySelector("input").value.trim() } });
+    if (error || data?.error) { let m = data?.error || "Could not complete the job."; try { m = (await error.context.json()).error || m; } catch {} say(m); btn.disabled = false; return; }
+    say("Job completed. The customer was emailed the download link.", "ok"); load();
+  }));
+}
+
+function drawJobCal() {
+  const cell = (d) => {
+    let h = "";
+    orders.filter((o) => o.scheduled_date === d).forEach((o) => (h += `<span class="tag shoot" title="${esc(o.jobsite_address)}">${esc(o.jobsite_address)}</span>`));
+    orders.filter((o) => o.due_date === d && o.status !== "completed").forEach((o) => (h += `<span class="tag due" title="Due: ${esc(o.jobsite_address)}">Due: ${esc(o.jobsite_address)}</span>`));
+    off.filter((t) => t.off_date === d).forEach((t) => (h += `<span class="tag off">${isOwner() ? esc(nameOf(t.member_id)) + ": " : ""}Off</span>`));
+    return h;
+  };
+  cal(g("jcal"), jst, cell);
+}
+
+const selMember = () => g("mem").value || me.id;
+function drawAvail() {
+  const id = selMember(), mine = off.filter((t) => t.member_id === id);
+  cal(g("acal"), ast, (d) => (mine.some((x) => x.off_date === d) ? '<span class="tag off">Off</span>' : ""),
+    async (d) => {
+      if (d < todayET()) return;
+      const allDay = mine.find((x) => x.off_date === d);
+      const r = allDay ? await sb.from("time_off").delete().eq("id", allDay.id) : await sb.from("time_off").insert({ member_id: id, off_date: d });
+      if (r.error) say("Could not save. " + r.error.message); else { say(""); await load(); }
+    });
+}
+g("mem").onchange = drawAvail;
+
+function drawPay() {
+  const sum = (a) => a.reduce((s, o) => s + o.estimated_payout_cents, 0);
+  const pend = orders.filter((o) => o.status === "paid"), done = orders.filter((o) => o.status === "completed");
+  const rows = orders.map((o) => `<tr><td>${o.due_date}</td><td>${esc(o.jobsite_address)}</td>${isOwner() ? `<td>${esc(nameOf(o.assigned_member_id))}</td>` : ""}<td>${o.status === "completed" ? "Completed" : "To do"}</td><td class="n">${$(o.estimated_payout_cents)}</td></tr>`).join("");
+  g("pay").innerHTML = `<p><b>Total estimated pay: ${$(sum(orders))}</b><br><span class="muted">To do ${$(sum(pend))} · Completed ${$(sum(done))}</span></p>
+    <div style="overflow-x:auto"><table><thead><tr><th>Due</th><th>Job</th>${isOwner() ? "<th>Photographer</th>" : ""}<th>Status</th><th class="n">Est. pay</th></tr></thead><tbody>${rows || `<tr><td colspan="5" class="muted">No jobs yet.</td></tr>`}</tbody></table></div>`;
+}
+function drawAreas() {
+  if (!isOwner()) return;
+  const id = g("am").value, mine = mregs.filter((x) => x.member_id === id);
+  g("areas").innerHTML = `<table><thead><tr><th>Covers</th><th>City</th><th class="n">Extra charge ($)</th></tr></thead><tbody>` + regions.map((r) => {
+    const m = mine.find((x) => x.region_code === r.code);
+    return `<tr><td><input type="checkbox" data-c="${esc(r.code)}" ${m ? "checked" : ""} aria-label="Covers ${esc(r.name)}"></td><td>${esc(r.name)}, ${esc(r.state)}</td>
+      <td class="n"><input type="number" min="0" step="0.01" style="width:110px" data-u="${esc(r.code)}" value="${m ? (m.upcharge_cents / 100).toFixed(2) : "0.00"}" aria-label="Extra charge for ${esc(r.name)}"></td></tr>`;
+  }).join("") + "</tbody></table>";
+}
+g("am").onchange = drawAreas;
+g("saveAreas").onclick = async () => {
+  const id = g("am").value, rows = [], drop = [];
+  g("areas").querySelectorAll("[data-c]").forEach((c) => {
+    const code = c.dataset.c, v = parseFloat(g("areas").querySelector(`[data-u="${code}"]`).value || "0");
+    if (c.checked) rows.push({ member_id: id, region_code: code, upcharge_cents: Math.max(0, Math.round(v * 100)) }); else drop.push(code);
+  });
+  let e1, e2;
+  if (rows.length) ({ error: e1 } = await sb.from("member_regions").upsert(rows, { onConflict: "member_id,region_code" }));
+  if (drop.length) ({ error: e2 } = await sb.from("member_regions").delete().eq("member_id", id).in("region_code", drop));
+  if (e1 || e2) say("Could not save areas. " + (e1 || e2).message); else { say("Areas saved.", "ok"); load(); }
+};
+g("cf").onsubmit = async (e) => {
+  e.preventDefault();
+  const name = g("cn").value.trim(), state = g("cs").value.trim().toUpperCase();
+  const code = (name + "-" + state).toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const zips = g("cz").value.split(",").map((z) => z.trim()).filter(Boolean);
+  const { error } = await sb.from("regions").insert({ code, name, state, zips });
+  if (error) say("Could not add city. It may already exist."); else { say(name + " added. Now tick it for the photographers who cover it.", "ok"); g("cf").reset(); g("cs").value = "WV"; load(); }
+};
+function drawCoupons() {
+  if (!isOwner()) return;
+  const fmt = (c) => (c.kind === "percent" ? c.value + "% off" : $(c.value) + " off");
+  g("clist").innerHTML = coupons.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Code</th><th>Discount</th><th>Expires</th><th>Used</th><th>Active</th><th></th></tr></thead><tbody>` +
+    coupons.map((c) => `<tr><td><b>${esc(c.code)}</b></td><td>${fmt(c)}</td><td>${c.expires_on || "Never"}</td><td>${c.uses}${c.max_uses ? " / " + c.max_uses : ""}</td>
+      <td><input type="checkbox" data-act="${esc(c.code)}" ${c.active ? "checked" : ""} aria-label="Active"></td>
+      <td><button class="btn sm ghost" data-del="${esc(c.code)}">Delete</button></td></tr>`).join("") + "</tbody></table></div>" : '<p class="muted">No coupons yet. Add one below.</p>';
+  g("clist").querySelectorAll("[data-act]").forEach((c) => (c.onchange = async () => {
+    const { error } = await sb.from("coupons").update({ active: c.checked }).eq("code", c.dataset.act);
+    if (error) say("Could not update. " + error.message); else load();
+  }));
+  g("clist").querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => {
+    if (!confirm("Delete coupon " + b.dataset.del + "?")) return;
+    const { error } = await sb.from("coupons").delete().eq("code", b.dataset.del);
+    if (error) say("Could not delete. " + error.message); else load();
+  }));
+}
+g("cpf").onsubmit = async (e) => {
+  e.preventDefault();
+  const kind = g("ck").value, v = parseFloat(g("cv").value);
+  if (kind === "percent" && (v < 1 || v > 100)) { say("Percent must be between 1 and 100."); return; }
+  const { error } = await sb.from("coupons").insert({ code: g("cc").value.trim().toUpperCase(), kind, value: kind === "percent" ? Math.round(v) : Math.round(v * 100),
+    expires_on: g("ce").value || null, max_uses: g("cm").value ? +g("cm").value : null });
+  if (error) say("Could not add coupon. That code may already exist."); else { say("Coupon added.", "ok"); g("cpf").reset(); load(); }
+};
+start();
+</script>
+</body>
+</html>
