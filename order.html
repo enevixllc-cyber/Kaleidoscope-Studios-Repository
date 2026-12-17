@@ -132,30 +132,101 @@ function render() {
 $id("agree").addEventListener("change", render);
 
 $id("applyCoupon").onclick = async () => {
-  const code = $id("coupon").value.trim(); coupon = null;
-  if (!code) { $id("couponMsg").textContent = ""; render(); return; }
+  const code = $id("coupon").value.trim();
+  coupon = null;
+  if (!code) {
+    $id("couponMsg").textContent = "";
+    render();
+    return;
+  }
   const { data } = await sb.rpc("check_coupon", { p_code: code });
   coupon = data?.[0] || null;
-  $id("couponMsg").textContent = coupon ? `Coupon ${coupon.code} applied.` : "That code isn't valid or has expired.";
+  $id("couponMsg").textContent = coupon
+    ? `Coupon ${coupon.code} applied.`
+    : "That code isn't valid or has expired.";
   render();
 };
-$id("coupon").addEventListener("input", () => { if (coupon) { coupon = null; $id("couponMsg").textContent = ""; render(); } });
-$id("coupon").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $id("applyCoupon").click(); } });
+$id("coupon").addEventListener("input", () => {
+  if (coupon) {
+    coupon = null;
+    $id("couponMsg").textContent = "";
+    render();
+  }
+});
+$id("coupon").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    $id("applyCoupon").click();
+  }
+});
 
 $id("f").addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (!$id("name").value.trim() || !/^\S+@\S+\.\S+$/.test($id("email").value) || !$id("address").value.trim() || !$id("region").value || !picked())
-    { $id("err").innerHTML = '<div class="msg err">Fill in your address, name, email, and pick a date.</div>'; return; }
-  $id("pay").disabled = true; $id("pay").textContent = "Starting checkout…";
-  const { data, error } = await sb.functions.invoke("create-checkout", { body: {
-    customer_name: $id("name").value, customer_email: $id("email").value, jobsite_address: $id("address").value,
-    region_code: $id("region").value, sqft: +$id("sqft").value, scheduled_date: picked(), coupon_code: coupon ? coupon.code : "",
-    addons: [...document.querySelectorAll("#addons input:checked")].map((c) => c.value), agree: $id("agree").checked } });
-  if (data?.url) { location.href = data.url; return; }
-  let m = "Something went wrong. Try again.";
-  try { m = (await error.context.json()).error || m; } catch {}
-  $id("err").innerHTML = `<div class="msg err">${esc(m)}</div>`;
-  $id("pay").textContent = "Continue to payment"; render();
+  $id("err").innerHTML = "";
+
+  const customer_name = $id("name").value.trim();
+  const customer_email = $id("email").value.trim();
+  const jobsite_address = $id("address").value.trim();
+  const region_code = $id("region").value;
+  const sqft = Number($id("sqft").value);
+  const scheduled_date = picked();
+  const coupon_code = coupon ? coupon.code : "";
+  const addons = [...document.querySelectorAll("#addons input:checked")].map((c) => c.value);
+  const agree = $id("agree").checked;
+
+  if (!customer_name || !/^\S+@\S+\.\S+$/.test(customer_email) || !jobsite_address || !region_code || !scheduled_date) {
+    $id("err").innerHTML = '<div class="msg err">Fill in your address, name, email, and pick a date.</div>';
+    render();
+    return;
+  }
+
+  $id("pay").disabled = true;
+  $id("pay").textContent = "Starting checkout…";
+
+  try {
+    const { data, error } = await sb.functions.invoke("create-checkout", {
+      body: {
+        customer_name,
+        customer_email,
+        jobsite_address,
+        region_code,
+        sqft,
+        scheduled_date,
+        coupon_code,
+        addons,
+        agree
+      }
+    });
+
+    if (data?.url) {
+      location.href = data.url;
+      return;
+    }
+
+    let m = data?.error || error?.message || "Something went wrong. Try again.";
+    if (error?.context) {
+      try {
+        const raw = await error.context.text();
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            m = parsed.error || parsed.message || raw;
+          } catch {
+            m = raw;
+          }
+        }
+      } catch {}
+    }
+
+    console.error("create-checkout failed:", { data, error, message: m });
+    $id("err").innerHTML = `<div class="msg err">${esc(m)}</div>`;
+  } catch (err) {
+    console.error("Checkout submit error:", err);
+    $id("err").innerHTML = `<div class="msg err">${esc(err?.message || "Something went wrong. Try again.")}</div>`;
+  } finally {
+    $id("pay").textContent = "Continue to payment";
+    render();
+  }
 });
 init();
 </script>
