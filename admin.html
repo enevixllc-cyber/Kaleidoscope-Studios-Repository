@@ -27,6 +27,7 @@
       <button role="tab" data-t="pay" aria-selected="false">Pay</button>
       <button role="tab" data-t="areas" aria-selected="false" id="tab-areas" hidden>Team &amp; areas</button>
       <button role="tab" data-t="coupons" aria-selected="false" id="tab-coupons" hidden>Coupons</button>
+      <button role="tab" data-t="addons" aria-selected="false" id="tab-addons" hidden>Add-ons</button>
     </div>
     <div id="msg"></div>
 
@@ -57,6 +58,20 @@
           <div><button class="btn" type="submit">Add city</button></div></form></div>
     </div>
 
+    <div id="t-addons" hidden>
+      <h2>Add-ons</h2>
+      <p class="muted">Untick "Available" to cross an add-on out on the order page for everyone. Edit a name or price and it saves when you click away. Delete removes it for good.</p>
+      <div id="alist"></div>
+      <div class="panel" style="margin-top:20px"><h3>Add a new add-on</h3>
+        <form id="apf" class="row"><div><label for="an">Name</label><input type="text" id="an" required></div>
+          <div><label for="ap">Price ($)</label><input type="number" id="ap" min="0" step="0.01" required></div>
+          <div><button class="btn" type="submit">Add add-on</button></div></form></div>
+      <h2 style="margin-top:40px">Who offers what</h2>
+      <div style="max-width:300px"><label for="xm">Photographer</label><select id="xm"></select></div>
+      <p class="muted">Untick an add-on this photographer doesn't offer. Customers can only book dates when a photographer who offers every add-on they picked is free.</p>
+      <div id="xlist"></div><p><button class="btn" id="saveX" type="button">Save</button></p>
+    </div>
+
     <div id="t-coupons" hidden>
       <h2>Coupons</h2>
       <p class="muted">Customers enter these on the order page. The discount comes off the total (photographer pay is not reduced). A coupon can never bring an order below $0.50.</p>
@@ -81,7 +96,7 @@
 <script src="app.js"></script>
 <script>
 const g = (i) => document.getElementById(i);
-let me, members = [], orders = [], off = [], regions = [], mregs = [], coupons = [];
+let me, members = [], orders = [], off = [], regions = [], mregs = [], coupons = [], addonRows = [], excl = [];
 const jst = { y: new Date().getFullYear(), m: new Date().getMonth() }, ast = { ...jst };
 const nameOf = (id) => members.find((m) => m.id === id)?.name ?? "";
 const say = (t, cls = "err") => (g("msg").innerHTML = t ? `<div class="msg ${cls}">${esc(t)}</div>` : "");
@@ -96,7 +111,7 @@ g("out").onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
 document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => {
   document.querySelectorAll(".tabs button").forEach((x) => x.setAttribute("aria-selected", x === b));
-  ["jobs", "avail", "pay", "areas", "coupons"].forEach((t) => (g("t-" + t).hidden = t !== b.dataset.t));
+  ["jobs", "avail", "pay", "areas", "coupons", "addons"].forEach((t) => (g("t-" + t).hidden = t !== b.dataset.t));
 }));
 
 async function start() {
@@ -109,41 +124,54 @@ async function start() {
   if (!me) { g("who").textContent = session.user.email; say("No team profile matches this login email. Ask the owner to add you."); g("app").hidden = false; return; }
   g("who").textContent = `${me.name}${isOwner() ? " (owner)" : ""}`; g("app").hidden = false;
   g("who-pick").hidden = !isOwner();
-  g("mem").innerHTML = members.map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join("");
-  g("mem").value = me.id; g("am").innerHTML = g("mem").innerHTML; g("tab-areas").hidden = !isOwner(); g("tab-coupons").hidden = !isOwner();
+  g("mem").innerHTML = members.filter((m) => m.role === "photographer").map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join("");
+  if (!isOwner()) g("mem").value = me.id; else if (g("mem").options.length) g("mem").selectedIndex = 0;
+  g("am").innerHTML = g("mem").innerHTML; g("xm").innerHTML = g("mem").innerHTML; g("tab-areas").hidden = !isOwner(); g("tab-coupons").hidden = !isOwner(); g("tab-addons").hidden = !isOwner();
   await load();
 }
 
 async function load() {
-  const [o, t, r, mr, cp] = await Promise.all([
-    sb.from("orders").select("*").in("status", ["paid", "completed"]).order("due_date"),
+  const [o, t, r, mr, cp, ad, ex] = await Promise.all([
+    sb.from("orders").select("*").in("status", ["paid", "submitted", "completed"]).order("due_date"),
     sb.from("time_off").select("*").order("off_date"),
     isOwner() ? sb.from("regions").select("*").order("state").order("name") : { data: [] },
     isOwner() ? sb.from("member_regions").select("*") : { data: [] },
-    isOwner() ? sb.from("coupons").select("*").order("created_at", { ascending: false }) : { data: [] }]);
-  orders = o.data || []; off = t.data || []; regions = r.data || []; mregs = mr.data || []; coupons = cp.data || [];
-  drawJobs(); drawJobCal(); drawAvail(); drawPay(); drawAreas(); drawCoupons();
+    isOwner() ? sb.from("coupons").select("*").order("created_at", { ascending: false }) : { data: [] },
+    isOwner() ? sb.from("addon_prices").select("*").order("price_cents") : { data: [] },
+    isOwner() ? sb.from("member_addon_exclusions").select("*") : { data: [] }]);
+  orders = o.data || []; off = t.data || []; regions = r.data || []; mregs = mr.data || []; coupons = cp.data || []; addonRows = ad.data || []; excl = ex.data || [];
+  drawJobs(); drawJobCal(); drawAvail(); drawPay(); drawAreas(); drawCoupons(); drawAddons();
 }
 
+const stText = (s) => ({ paid: "To do", submitted: "Submitted for editing", completed: "Completed" }[s] || s);
 function drawJobs() {
   const today = todayET();
   g("jobs").innerHTML = orders.length ? orders.map((o) => {
     const done = o.status === "completed", late = !done && o.due_date < today;
+    const extras = (o.extra_areas || []).length ? o.extra_areas.map((x) => x[0].toUpperCase() + x.slice(1)).join(", ") : "N/A";
+    let action = "";
+    if (o.status === "paid" && !isOwner()) action = `<form class="deliver" data-raw="${o.id}"><input type="url" placeholder="https://… link to the raw photos folder" required aria-label="Raw photos folder link"><button class="btn sm" type="submit">Submit for editing</button></form>`;
+    else if (o.status === "paid") action = `<div class="muted" style="grid-column:1/-1">Waiting on the photographer to upload raw photos.</div>`;
+    else if (o.status === "submitted") action = `<div class="muted" style="grid-column:1/-1">Raw photos: <a href="${esc(o.raw_url)}" target="_blank" rel="noopener">open folder</a></div>` +
+      (isOwner() ? `<form class="deliver" data-done="${o.id}"><input type="url" placeholder="https://… link to the finished photos" required aria-label="Finished photos link"><button class="btn sm" type="submit">Mark completed &amp; email customer</button></form>` : "");
+    else action = `<div class="muted" style="grid-column:1/-1">Delivered: <a href="${esc(o.delivery_url)}" target="_blank" rel="noopener">download link</a></div>`;
     return `<div class="job${late ? " late" : ""}">
-      <div><b>${esc(o.jobsite_address)}</b> <span class="pill${done ? " done" : ""}">${done ? "Completed" : "To do"}</span><br>
-        <span class="muted">${esc(o.customer_name)} · ${esc(o.customer_email)}${isOwner() ? " · " + esc(nameOf(o.assigned_member_id)) : ""}</span><br>
+      <div><b>${esc(o.jobsite_address)}</b> <span class="pill${done ? " done" : ""}">${stText(o.status)}</span><br>
+        <span class="muted">${esc(o.customer_name)} · ${esc(o.customer_email)}${isOwner() ? " · Photographer: " + esc(nameOf(o.assigned_member_id)) : ""}</span><br>
         <span class="muted">Shoot ${o.scheduled_date} · ${o.sqft.toLocaleString()} sqft · ${esc(Object.keys(o.addons || {}).join(", ") || "no add-ons")}</span></div>
       <div style="text-align:right"><span class="due">Due ${o.due_date}${late ? " (overdue)" : ""}</span><br><span class="muted">Pay ${$(o.estimated_payout_cents)}</span></div>
-      ${done ? `<div class="muted" style="grid-column:1/-1">Delivered: <a href="${esc(o.delivery_url)}" target="_blank" rel="noopener">download link</a></div>`
-        : `<form class="deliver" data-id="${o.id}"><input type="url" placeholder="https://… photo download link" required aria-label="Photo download link"><button class="btn sm" type="submit">Mark completed</button></form>`}
+      <div class="muted" style="grid-column:1/-1">Access: ${esc(o.access_notes || "none given")}<br>Also shoot: ${esc(extras)}${o.notes ? "<br>Notes: " + esc(o.notes) : ""}</div>
+      ${action}
     </div>`;
   }).join("") : '<p class="muted">No jobs yet.</p>';
-  document.querySelectorAll(".deliver").forEach((f) => (f.onsubmit = async (e) => {
-    e.preventDefault(); const btn = f.querySelector("button"); btn.disabled = true;
-    const { data, error } = await sb.functions.invoke("complete-job", { body: { order_id: f.dataset.id, delivery_url: f.querySelector("input").value.trim() } });
-    if (error || data?.error) { let m = data?.error || "Could not complete the job."; try { m = (await error.context.json()).error || m; } catch {} say(m); btn.disabled = false; return; }
-    say("Job completed. The customer was emailed the download link.", "ok"); load();
-  }));
+  const run = async (f, fn, body, okMsg) => {
+    const btn = f.querySelector("button"); btn.disabled = true;
+    const { data, error } = await sb.functions.invoke(fn, { body });
+    if (error || data?.error) { let m = data?.error || "Something went wrong."; try { m = (await error.context.json()).error || m; } catch {} say(m); btn.disabled = false; return; }
+    say(okMsg, "ok"); load();
+  };
+  document.querySelectorAll("[data-raw]").forEach((f) => (f.onsubmit = (e) => { e.preventDefault(); run(f, "submit-raw", { order_id: f.dataset.raw, raw_url: f.querySelector("input").value.trim() }, "Submitted. The owner was notified."); }));
+  document.querySelectorAll("[data-done]").forEach((f) => (f.onsubmit = (e) => { e.preventDefault(); run(f, "complete-job", { order_id: f.dataset.done, delivery_url: f.querySelector("input").value.trim() }, "Completed. The customer was emailed."); }));
 }
 
 function drawJobCal() {
@@ -172,8 +200,8 @@ g("mem").onchange = drawAvail;
 
 function drawPay() {
   const sum = (a) => a.reduce((s, o) => s + o.estimated_payout_cents, 0);
-  const pend = orders.filter((o) => o.status === "paid"), done = orders.filter((o) => o.status === "completed");
-  const rows = orders.map((o) => `<tr><td>${o.due_date}</td><td>${esc(o.jobsite_address)}</td>${isOwner() ? `<td>${esc(nameOf(o.assigned_member_id))}</td>` : ""}<td>${o.status === "completed" ? "Completed" : "To do"}</td><td class="n">${$(o.estimated_payout_cents)}</td></tr>`).join("");
+  const pend = orders.filter((o) => o.status !== "completed"), done = orders.filter((o) => o.status === "completed");
+  const rows = orders.map((o) => `<tr><td>${o.due_date}</td><td>${esc(o.jobsite_address)}</td>${isOwner() ? `<td>${esc(nameOf(o.assigned_member_id))}</td>` : ""}<td>${stText(o.status)}</td><td class="n">${$(o.estimated_payout_cents)}</td></tr>`).join("");
   g("pay").innerHTML = `<p><b>Total estimated pay: ${$(sum(orders))}</b><br><span class="muted">To do ${$(sum(pend))} · Completed ${$(sum(done))}</span></p>
     <div style="overflow-x:auto"><table><thead><tr><th>Due</th><th>Job</th>${isOwner() ? "<th>Photographer</th>" : ""}<th>Status</th><th class="n">Est. pay</th></tr></thead><tbody>${rows || `<tr><td colspan="5" class="muted">No jobs yet.</td></tr>`}</tbody></table></div>`;
 }
@@ -230,6 +258,47 @@ g("cpf").onsubmit = async (e) => {
   const { error } = await sb.from("coupons").insert({ code: g("cc").value.trim().toUpperCase(), kind, value: kind === "percent" ? Math.round(v) : Math.round(v * 100),
     expires_on: g("ce").value || null, max_uses: g("cm").value ? +g("cm").value : null });
   if (error) say("Could not add coupon. That code may already exist."); else { say("Coupon added.", "ok"); g("cpf").reset(); load(); }
+};
+function drawAddons() {
+  if (!isOwner()) return;
+  g("alist").innerHTML = addonRows.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Name</th><th>Price ($)</th><th>Available</th><th></th></tr></thead><tbody>` +
+    addonRows.map((a) => `<tr style="${a.active ? "" : "opacity:.5"}"><td><input type="text" data-n="${esc(a.code)}" value="${esc(a.label)}" aria-label="Name"></td>
+      <td><input type="number" min="0" step="0.01" style="width:110px" data-p="${esc(a.code)}" value="${(a.price_cents / 100).toFixed(2)}" aria-label="Price"></td>
+      <td><input type="checkbox" data-a="${esc(a.code)}" ${a.active ? "checked" : ""} aria-label="Available"></td>
+      <td><button class="btn sm ghost" data-d="${esc(a.code)}">Delete</button></td></tr>`).join("") + "</tbody></table></div>" : '<p class="muted">No add-ons yet.</p>';
+  const upd = async (code, patch) => {
+    const { error } = await sb.from("addon_prices").update(patch).eq("code", code);
+    if (error) say("Could not save. " + error.message); else { say("Saved.", "ok"); load(); }
+  };
+  g("alist").querySelectorAll("[data-n]").forEach((i) => (i.onchange = () => i.value.trim() && upd(i.dataset.n, { label: i.value.trim() })));
+  g("alist").querySelectorAll("[data-p]").forEach((i) => (i.onchange = () => upd(i.dataset.p, { price_cents: Math.max(0, Math.round(parseFloat(i.value || "0") * 100)) })));
+  g("alist").querySelectorAll("[data-a]").forEach((i) => (i.onchange = () => upd(i.dataset.a, { active: i.checked })));
+  g("alist").querySelectorAll("[data-d]").forEach((b) => (b.onclick = async () => {
+    if (!confirm("Delete this add-on for good? To just hide it, untick Available instead.")) return;
+    const { error } = await sb.from("addon_prices").delete().eq("code", b.dataset.d);
+    if (error) say("Could not delete. " + error.message); else { say("Deleted.", "ok"); load(); }
+  }));
+  drawX();
+}
+function drawX() {
+  const id = g("xm").value, no = excl.filter((x) => x.member_id === id).map((x) => x.addon_code);
+  g("xlist").innerHTML = addonRows.map((a) => `<label class="check"><input type="checkbox" data-x="${esc(a.code)}" ${no.includes(a.code) ? "" : "checked"}> <span>${esc(a.label)}</span></label>`).join("");
+}
+g("xm").onchange = drawX;
+g("saveX").onclick = async () => {
+  const id = g("xm").value; if (!id) return;
+  const off = [], on = [];
+  g("xlist").querySelectorAll("[data-x]").forEach((c) => (c.checked ? on : off).push(c.dataset.x));
+  let e1, e2;
+  if (off.length) ({ error: e1 } = await sb.from("member_addon_exclusions").upsert(off.map((a) => ({ member_id: id, addon_code: a })), { onConflict: "member_id,addon_code" }));
+  if (on.length) ({ error: e2 } = await sb.from("member_addon_exclusions").delete().eq("member_id", id).in("addon_code", on));
+  if (e1 || e2) say("Could not save. " + (e1 || e2).message); else { say("Saved.", "ok"); load(); }
+};
+g("apf").onsubmit = async (e) => {
+  e.preventDefault();
+  const label = g("an").value.trim(), code = label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  const { error } = await sb.from("addon_prices").insert({ code, label, price_cents: Math.max(0, Math.round(parseFloat(g("ap").value) * 100)) });
+  if (error) say("Could not add. An add-on with that name may already exist."); else { say(label + " added.", "ok"); g("apf").reset(); load(); }
 };
 start();
 </script>

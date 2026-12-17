@@ -60,3 +60,6 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px
 .dpick input:checked+span{background:var(--ink);color:var(--acc-ink)}
 .dpick input:focus-visible+span{outline:3px solid var(--ink);outline-offset:2px}
 .coup{display:flex;gap:8px}.coup input{flex:1}
+textarea{width:100%;padding:10px 12px;font:300 1rem var(--sans);color:var(--ink);background:#fff;border:2px solid var(--ink);border-radius:0;min-height:84px;resize:vertical}
+.lead{font:500 1rem var(--mono);margin:-4px 0 4px}
+.check.off span{color:var(--mut)}.check.off s{text-decoration-thickness:2px}
