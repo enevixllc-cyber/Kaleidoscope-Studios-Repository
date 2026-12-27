@@ -1,8 +1,6 @@
 <!doctype html>
 <html lang="en">
 <head>
-<link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
-<link rel="apple-touch-icon" href="/favicon.png">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Order photos | Kaleidoscope Studios Real Estate Media</title>
@@ -23,6 +21,8 @@
       <label for="region">City</label>
       <select id="region" required><option value="">Select your city…</option></select>
       <div class="row"><div><label for="sqft">Square footage</label><input type="number" id="sqft" min="1" step="1" required></div><div></div></div>
+      <label>What would you like done?</label>
+      <label class="check locked"><input type="checkbox" checked disabled> <span>Professional photography <span class="muted">(included)</span></span></label>
       <label>Add-ons</label><div id="addons"><p class="muted">Loading…</p></div>
       <label>Also shoot (choose one)</label>
       <div id="areas">
@@ -48,13 +48,14 @@
       <details id="terms"><summary>Terms &amp; Conditions</summary>
         <p class="muted">Replace with your terms: cancellation and reschedule policy, property access, usage rights, delivery timing, and refunds.</p></details>
       <div id="err"></div>
-      <p><button class="btn" id="pay" type="submit" disabled>Continue to payment</button></p>
+      <p><button class="btn" id="pay" type="submit">Continue to payment</button></p>
     </form>
     <aside class="panel sum" aria-live="polite"><h3>Price</h3><div id="lines"><p class="muted">Add your city, size, and a date to see your price.</p></div></aside>
   </main>
   <footer><span>© Kaleidoscope Studios Real Estate Media. Powered by Enevix</span><span class="links"><a href="mailto:kaleidoscopestudios.online@gmail.com">kaleidoscopestudios.online@gmail.com</a><a href="admin.html">Admin Access</a></span></footer>
 </div>
 
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="app.js"></script>
@@ -87,6 +88,7 @@ async function init() {
   if (p.get("success")) $id("banner").innerHTML = '<div class="msg ok">Payment received. Check your email for confirmation.</div>';
   if (p.get("canceled")) $id("banner").innerHTML = '<div class="msg err">Payment canceled. Your order was not placed.</div>';
   $id("f").addEventListener("input", onInput);
+  render();
 }
 
 async function onInput(e) {
@@ -126,7 +128,27 @@ function quote() {
   codes().forEach((c) => { const a = addons.find((x) => x.code === c); if (a) lines.push([a.label, a.price_cents]); });
   const sub = lines.reduce((s, l) => s + l[1], 0), disc = tier ? couponOff(sub) : 0;
   if (disc) lines.push([`Coupon ${coupon.code}`, -disc]);
-  return { lines, total: sub - disc, err, ready: !!tier && !!sel && areas().length > 0 && !!$id("access").value.trim() };
+  return { lines, total: sub - disc, err };
+}
+
+function missing() {
+  const m = [], sq = +$id("sqft").value;
+  if (!$id("address").value.trim()) m.push("Jobsite address");
+  if (!$id("region").value) m.push("City");
+  if (!(sq > 0)) m.push("Square footage"); else if (!tiers.find((t) => sq <= t.max_sqft)) m.push("Square footage (too large, contact us)");
+  if (!areas().length) m.push("Basement / garage choice");
+  if (!$id("access").value.trim()) m.push("How we access the property");
+  if (!picked()) m.push("Shoot date");
+  if (!$id("name").value.trim()) m.push("Your name");
+  if (!/^\S+@\S+\.\S+$/.test($id("email").value)) m.push("A valid email");
+  if (!$id("agree").checked) m.push("Agree to the Terms & Conditions");
+  return m;
+}
+let toastTimer;
+function toast(list) {
+  const t = $id("toast");
+  t.innerHTML = "<b>Still needed:</b><ul>" + list.map((x) => `<li>${esc(x)}</li>`).join("") + "</ul>";
+  t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 6000);
 }
 
 function render() {
@@ -135,7 +157,7 @@ function render() {
     ? q.lines.map((l) => `<div class="line"><span>${esc(l[0])}</span><span>${$(l[1])}</span></div>`).join("") + `<div class="line total"><span>Total</span><span>${$(q.total)}</span></div>`
     : '<p class="muted">Add your city, size, and a date to see your price.</p>';
   $id("err").innerHTML = q.err ? `<div class="msg err">${esc(q.err)}</div>` : "";
-  $id("pay").disabled = !(q.ready && $id("agree").checked);
+  const off = missing().length > 0; $id("pay").classList.toggle("is-off", off); $id("pay").setAttribute("aria-disabled", off);
 }
 $id("agree").addEventListener("change", render);
 
@@ -152,8 +174,7 @@ $id("coupon").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.pr
 
 $id("f").addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (!$id("name").value.trim() || !/^\S+@\S+\.\S+$/.test($id("email").value) || !$id("address").value.trim() || !$id("region").value || !picked() || !areas().length || !$id("access").value.trim())
-    { $id("err").innerHTML = '<div class="msg err">Fill in your address, city, access details, basement/garage choice, name, email, and pick a date.</div>'; return; }
+  const need = missing(); if (need.length) { toast(need); return; }
   $id("pay").disabled = true; $id("pay").textContent = "Starting checkout…";
   const { data, error } = await sb.functions.invoke("create-checkout", { body: {
     customer_name: $id("name").value, customer_email: $id("email").value, jobsite_address: $id("address").value,
@@ -163,7 +184,7 @@ $id("f").addEventListener("submit", async (e) => {
   let m = "Something went wrong. Try again.";
   try { m = (await error.context.json()).error || m; } catch {}
   $id("err").innerHTML = `<div class="msg err">${esc(m)}</div>`;
-  $id("pay").textContent = "Continue to payment"; render();
+  $id("pay").disabled = false; $id("pay").textContent = "Continue to payment"; render();
 });
 init();
 </script>

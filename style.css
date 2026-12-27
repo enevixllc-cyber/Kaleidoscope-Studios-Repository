@@ -63,3 +63,8 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px
 textarea{width:100%;padding:10px 12px;font:300 1rem var(--sans);color:var(--ink);background:#fff;border:2px solid var(--ink);border-radius:0;min-height:84px;resize:vertical}
 .lead{font:500 1rem var(--mono);margin:-4px 0 4px}
 .check.off span{color:var(--mut)}.check.off s{text-decoration-thickness:2px}
+.btn.is-off{opacity:.4;cursor:not-allowed}.btn.is-off:hover{background:var(--ink);color:var(--acc-ink)}
+.toast{position:fixed;right:16px;bottom:16px;z-index:50;max-width:min(320px,calc(100vw - 32px));background:var(--card);border:2px solid var(--ink);padding:12px 16px;font-size:.9rem}
+.toast ul{margin:6px 0 0;padding-left:18px}
+.check.locked input{accent-color:var(--ink)}
+.fin{font-size:.85rem}

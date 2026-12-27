@@ -1,8 +1,6 @@
 <!doctype html>
 <html lang="en">
 <head>
-<link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
-<link rel="apple-touch-icon" href="/favicon.png">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
@@ -23,34 +21,36 @@
   </section>
 
   <section id="app" hidden>
-    <div class="tabs" role="tablist">
-      <button role="tab" data-t="jobs" aria-selected="true">Jobs</button>
-      <button role="tab" data-t="avail" aria-selected="false">Availability</button>
-      <button role="tab" data-t="pay" aria-selected="false">Pay</button>
-      <button role="tab" data-t="areas" aria-selected="false" id="tab-areas" hidden>Team &amp; areas</button>
-      <button role="tab" data-t="coupons" aria-selected="false" id="tab-coupons" hidden>Coupons</button>
-      <button role="tab" data-t="addons" aria-selected="false" id="tab-addons" hidden>Add-ons</button>
-    </div>
+    <div class="tabs" role="tablist" id="tabs"></div>
     <div id="msg"></div>
 
-    <div id="t-jobs">
-      <h2>Jobs, soonest due first</h2><div id="jobs"></div>
+    <div class="panel-tab" id="t-jobs" hidden>
+      <h2>Active jobs, soonest due first</h2><div id="jobs"></div>
       <h2 style="margin-top:40px">Calendar</h2>
       <p class="muted"><span class="tag shoot" style="display:inline">Shoot</span> <span class="tag due" style="display:inline">Due</span> <span class="tag off" style="display:inline">Off</span></p>
       <div id="jcal"></div>
     </div>
 
-    <div id="t-avail" hidden>
+    <div class="panel-tab" id="t-past" hidden>
+      <h2>Past jobs</h2>
+      <p class="muted">Jobs leave the active board once the finished photos are sent to the customer.</p>
+      <p><button class="btn sm" id="exportPast" type="button">Export to spreadsheet (CSV)</button></p>
+      <div id="past"></div>
+    </div>
+
+    <div class="panel-tab" id="t-avail" hidden>
       <h2>Availability</h2>
       <div id="who-pick" style="max-width:300px"><label for="mem">Photographer</label><select id="mem"></select></div>
       <p class="muted">Click a date to mark the whole day off, or click it again to remove it. Customers can't book a photographer on days they're off.</p>
       <div id="acal" class="avail"></div>
     </div>
 
-    <div id="t-areas" hidden>
+    <div class="panel-tab" id="t-pay" hidden><h2>Pay</h2><div id="payBox"></div></div>
+
+    <div class="panel-tab" id="t-areas" hidden>
       <h2>Service areas and extra charges</h2>
       <div style="max-width:300px"><label for="am">Photographer</label><select id="am"></select></div>
-      <p class="muted">Tick the cities this photographer covers. Type any extra charge for a city (for example 5 for $5). The extra is added to the customer's price and paid to the photographer on top of their per-job pay.</p>
+      <p class="muted">Tick the cities this photographer covers. Type any extra charge for a city (for example 5 for $5). The extra is added to the customer's price and paid to the photographer.</p>
       <div id="areas"></div>
       <p><button class="btn" id="saveAreas" type="button">Save areas</button></p>
       <div class="panel" style="margin-top:20px"><h3>Add a city</h3>
@@ -60,21 +60,33 @@
           <div><button class="btn" type="submit">Add city</button></div></form></div>
     </div>
 
-    <div id="t-addons" hidden>
-      <h2>Add-ons</h2>
-      <p class="muted">Untick "Available" to cross an add-on out on the order page for everyone. Edit a name or price and it saves when you click away. Delete removes it for good.</p>
+    <div class="panel-tab" id="t-addons" hidden>
+      <h2>Add-ons and pay</h2>
+      <p class="muted">Price is what the customer pays. Photographer pay and Editor pay are what each add-on adds to those payouts. Untick Available to cross an add-on out on the order page. Edits save when you click away.</p>
       <div id="alist"></div>
       <div class="panel" style="margin-top:20px"><h3>Add a new add-on</h3>
         <form id="apf" class="row"><div><label for="an">Name</label><input type="text" id="an" required></div>
-          <div><label for="ap">Price ($)</label><input type="number" id="ap" min="0" step="0.01" required></div>
+          <div><label for="ap">Customer price ($)</label><input type="number" id="ap" min="0" step="0.01" required></div>
+          <div><label for="aph">Photographer pay ($)</label><input type="number" id="aph" min="0" step="0.01" value="0"></div>
+          <div><label for="ape">Editor pay ($)</label><input type="number" id="ape" min="0" step="0.01" value="0"></div>
           <div><button class="btn" type="submit">Add add-on</button></div></form></div>
+
+      <h2 style="margin-top:40px">Pay rules</h2>
+      <p class="muted">Photographer pay = base rate + city extra charge + add-on photographer pay. Editing cost = editing fee + add-on editor pay. The base rate depends on the base photo price (the square-footage price, before add-ons). Changes apply to new orders only. Existing orders keep their saved numbers.</p>
+      <div class="panel"><form id="rf" class="row">
+        <div><label for="rEdit">Editing fee per job ($)</label><input type="number" id="rEdit" min="0" step="0.01" required></div>
+        <div><label for="rCut">Base price cutoff ($)</label><input type="number" id="rCut" min="0" step="0.01" required></div>
+        <div><label for="rLow">Photographer base pay at or under cutoff ($)</label><input type="number" id="rLow" min="0" step="0.01" required></div>
+        <div><label for="rHigh">Photographer base pay over cutoff ($)</label><input type="number" id="rHigh" min="0" step="0.01" required></div>
+        <div><button class="btn" type="submit">Save pay rules</button></div></form></div>
+
       <h2 style="margin-top:40px">Who offers what</h2>
       <div style="max-width:300px"><label for="xm">Photographer</label><select id="xm"></select></div>
       <p class="muted">Untick an add-on this photographer doesn't offer. Customers can only book dates when a photographer who offers every add-on they picked is free.</p>
       <div id="xlist"></div><p><button class="btn" id="saveX" type="button">Save</button></p>
     </div>
 
-    <div id="t-coupons" hidden>
+    <div class="panel-tab" id="t-coupons" hidden>
       <h2>Coupons</h2>
       <p class="muted">Customers enter these on the order page. The discount comes off the total (photographer pay is not reduced). A coupon can never bring an order below $0.50.</p>
       <div id="clist"></div>
@@ -88,7 +100,16 @@
           <div><button class="btn" type="submit">Add coupon</button></div></form></div>
     </div>
 
-    <div id="t-pay" hidden><h2>Estimated pay</h2><div id="pay"></div></div>
+    <div class="panel-tab" id="t-roles" hidden>
+      <h2>Who is who</h2><div id="roles"></div>
+      <h3 style="margin-top:28px">What each role can do</h3>
+      <table><tbody>
+        <tr><td><b>CEO</b></td><td>Sees everything, including revenue and estimated pay (after photographer and editing costs). Manages team, areas, add-ons, coupons, and pay rules.</td></tr>
+        <tr><td><b>COO</b></td><td>Same access as the CEO, but finances show only photographer pay and editing costs.</td></tr>
+        <tr><td><b>Admin</b></td><td>Sees all jobs and raw-photo links, edits and reviews photos, marks jobs completed and emails customers. Sees only photographer pay. Can't edit add-ons or coupons.</td></tr>
+        <tr><td><b>Photographer</b></td><td>Sees their own jobs, availability, and estimated pay. Submits raw photos for editing.</td></tr>
+      </tbody></table>
+    </div>
   </section>
   <footer><span>© Kaleidoscope Studios Real Estate Media. Powered by Enevix</span><a href="index.html">Back to site</a></footer>
 </div>
@@ -98,11 +119,24 @@
 <script src="app.js"></script>
 <script>
 const g = (i) => document.getElementById(i);
-let me, members = [], orders = [], off = [], regions = [], mregs = [], coupons = [], addonRows = [], excl = [];
+let me, members = [], orders = [], off = [], regions = [], mregs = [], coupons = [], addonRows = [], apay = [], settings = {}, excl = [];
 const jst = { y: new Date().getFullYear(), m: new Date().getMonth() }, ast = { ...jst };
+const ROLES = { ceo: "CEO", coo: "COO", admin: "Admin", photographer: "Photographer" };
+const role = () => me?.role, isMgr = () => ["ceo", "coo"].includes(role()), isStaff = () => ["ceo", "coo", "admin"].includes(role());
 const nameOf = (id) => members.find((m) => m.id === id)?.name ?? "";
 const say = (t, cls = "err") => (g("msg").innerHTML = t ? `<div class="msg ${cls}">${esc(t)}</div>` : "");
-const isOwner = () => me?.role === "owner";
+const toCents = (v) => Math.max(0, Math.round(parseFloat(v || "0") * 100));
+const toDollars = (c) => (c / 100).toFixed(2);
+const stText = (s) => ({ paid: "To do", submitted: "Submitted for editing", completed: "Completed" }[s] || s);
+
+// Finance columns shown per role. The database view already hides the rest.
+function fin() {
+  const r = role();
+  if (r === "ceo") return [["Revenue", "Photographer pay", "Editing", "Est. pay"], (o) => [o.revenue_cents, o.estimated_payout_cents, o.editor_cost_cents, o.profit_cents]];
+  if (r === "coo") return [["Photographer pay", "Editing"], (o) => [o.estimated_payout_cents, o.editor_cost_cents]];
+  return [[r === "admin" ? "Photographer pay" : "Est. pay"], (o) => [o.estimated_payout_cents]];
+}
+const finLine = (o) => { const [h, f] = fin(); return f(o).map((v, i) => `${h[i]} ${$(v || 0)}`).join(" · "); };
 
 g("lf").onsubmit = async (e) => {
   e.preventDefault();
@@ -111,10 +145,17 @@ g("lf").onsubmit = async (e) => {
 };
 g("out").onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
-document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => {
-  document.querySelectorAll(".tabs button").forEach((x) => x.setAttribute("aria-selected", x === b));
-  ["jobs", "avail", "pay", "areas", "coupons", "addons"].forEach((t) => (g("t-" + t).hidden = t !== b.dataset.t));
-}));
+function buildTabs() {
+  const T = [["jobs", "Jobs", true], ["past", "Past jobs", true], ["avail", "Availability", role() === "photographer" || isMgr()], ["pay", "Pay", true],
+    ["areas", "Team & areas", isMgr()], ["addons", "Add-ons & pay", isMgr()], ["coupons", "Coupons", isMgr()], ["roles", "Roles", isStaff()]].filter((t) => t[2]);
+  g("tabs").innerHTML = T.map((t) => `<button role="tab" data-t="${t[0]}">${t[1]}</button>`).join("");
+  g("tabs").querySelectorAll("button").forEach((b) => (b.onclick = () => showTab(b.dataset.t)));
+  showTab("jobs");
+}
+function showTab(t) {
+  g("tabs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", b.dataset.t === t));
+  document.querySelectorAll(".panel-tab").forEach((p) => (p.hidden = p.id !== "t-" + t));
+}
 
 async function start() {
   const { data: { session } } = await sb.auth.getSession();
@@ -122,58 +163,64 @@ async function start() {
   const { data: ms } = await sb.from("team_members").select("*").order("name");
   members = ms || [];
   me = members.find((m) => m.email.toLowerCase() === session.user.email.toLowerCase());
-  g("login").hidden = true; g("out").hidden = false;
-  if (!me) { g("who").textContent = session.user.email; say("No team profile matches this login email. Ask the owner to add you."); g("app").hidden = false; return; }
-  g("who").textContent = `${me.name}${isOwner() ? " (owner)" : ""}`; g("app").hidden = false;
-  g("who-pick").hidden = !isOwner();
+  g("login").hidden = true; g("out").hidden = false; g("app").hidden = false;
+  if (!me) { g("who").textContent = session.user.email; say("No team profile matches this login email. Ask the CEO to add you."); return; }
+  g("who").textContent = `${me.name} (${ROLES[me.role] || me.role})`;
+  buildTabs();
   g("mem").innerHTML = members.filter((m) => m.role === "photographer").map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join("");
-  if (!isOwner()) g("mem").value = me.id; else if (g("mem").options.length) g("mem").selectedIndex = 0;
-  g("am").innerHTML = g("mem").innerHTML; g("xm").innerHTML = g("mem").innerHTML; g("tab-areas").hidden = !isOwner(); g("tab-coupons").hidden = !isOwner(); g("tab-addons").hidden = !isOwner();
+  if (role() === "photographer") g("mem").value = me.id; else if (g("mem").options.length) g("mem").selectedIndex = 0;
+  g("am").innerHTML = g("mem").innerHTML; g("xm").innerHTML = g("mem").innerHTML;
+  g("who-pick").hidden = role() === "photographer";
   await load();
 }
 
 async function load() {
-  const [o, t, r, mr, cp, ad, ex] = await Promise.all([
-    sb.from("orders").select("*").in("status", ["paid", "submitted", "completed"]).order("due_date"),
+  const mg = isMgr(), none = { data: [] };
+  const [o, t, r, mr, cp, ad, ap, ps, ex] = await Promise.all([
+    sb.from("staff_orders").select("*").order("due_date"),
     sb.from("time_off").select("*").order("off_date"),
-    isOwner() ? sb.from("regions").select("*").order("state").order("name") : { data: [] },
-    isOwner() ? sb.from("member_regions").select("*") : { data: [] },
-    isOwner() ? sb.from("coupons").select("*").order("created_at", { ascending: false }) : { data: [] },
-    isOwner() ? sb.from("addon_prices").select("*").order("price_cents") : { data: [] },
-    isOwner() ? sb.from("member_addon_exclusions").select("*") : { data: [] }]);
-  orders = o.data || []; off = t.data || []; regions = r.data || []; mregs = mr.data || []; coupons = cp.data || []; addonRows = ad.data || []; excl = ex.data || [];
-  drawJobs(); drawJobCal(); drawAvail(); drawPay(); drawAreas(); drawCoupons(); drawAddons();
+    mg ? sb.from("regions").select("*").order("state").order("name") : none,
+    mg ? sb.from("member_regions").select("*") : none,
+    mg ? sb.from("coupons").select("*").order("created_at", { ascending: false }) : none,
+    mg ? sb.from("addon_prices").select("*").order("price_cents") : none,
+    mg ? sb.from("addon_pay").select("*") : none,
+    mg ? sb.from("pay_settings").select("*") : none,
+    mg ? sb.from("member_addon_exclusions").select("*") : none]);
+  if (o.error) say("Couldn't load jobs: " + o.error.message);
+  orders = o.data || []; off = t.data || []; regions = r.data || []; mregs = mr.data || []; coupons = cp.data || [];
+  addonRows = ad.data || []; apay = ap.data || []; excl = ex.data || [];
+  settings = Object.fromEntries((ps.data || []).map((x) => [x.key, x.value_cents]));
+  drawJobs(); drawPast(); drawJobCal(); drawAvail(); drawPay(); drawAreas(); drawCoupons(); drawAddons(); drawRoles();
 }
 
-const stText = (s) => ({ paid: "To do", submitted: "Submitted for editing", completed: "Completed" }[s] || s);
+// ---------- Jobs (active only) ----------
 function drawJobs() {
-  const today = todayET();
-  g("jobs").innerHTML = orders.length ? orders.map((o) => {
-    const done = o.status === "completed", late = !done && o.due_date < today;
+  const today = todayET(), act = orders.filter((o) => o.status !== "completed");
+  g("jobs").innerHTML = act.length ? act.map((o) => {
+    const late = o.due_date < today;
     const extras = (o.extra_areas || []).length ? o.extra_areas.map((x) => x[0].toUpperCase() + x.slice(1)).join(", ") : "N/A";
     let action = "";
-    if (o.status === "paid" && !isOwner()) action = `<form class="deliver" data-raw="${o.id}"><input type="url" placeholder="https://… link to the raw photos folder" required aria-label="Raw photos folder link"><button class="btn sm" type="submit">Submit for editing</button></form>`;
+    if (o.status === "paid" && role() === "photographer") action = `<form class="deliver" data-raw="${o.id}"><input type="url" placeholder="https://… link to the raw photos folder" required aria-label="Raw photos folder link"><button class="btn sm" type="submit">Submit for editing</button></form>`;
     else if (o.status === "paid") action = `<div class="muted" style="grid-column:1/-1">Waiting on the photographer to upload raw photos.</div>`;
-    else if (o.status === "submitted") action = `<div class="muted" style="grid-column:1/-1">Raw photos: <a href="${esc(o.raw_url)}" target="_blank" rel="noopener">open folder</a></div>` +
-      (isOwner() ? `<form class="deliver" data-done="${o.id}"><input type="url" placeholder="https://… link to the finished photos" required aria-label="Finished photos link"><button class="btn sm" type="submit">Mark completed &amp; email customer</button></form>` : "");
-    else action = `<div class="muted" style="grid-column:1/-1">Delivered: <a href="${esc(o.delivery_url)}" target="_blank" rel="noopener">download link</a></div>`;
+    else action = `<div class="muted" style="grid-column:1/-1">Raw photos: <a href="${esc(o.raw_url)}" target="_blank" rel="noopener">open folder</a></div>` +
+      (isStaff() ? `<form class="deliver" data-done="${o.id}"><input type="url" placeholder="https://… link to the finished photos" required aria-label="Finished photos link"><button class="btn sm" type="submit">Mark completed &amp; email customer</button></form>` : "");
     return `<div class="job${late ? " late" : ""}">
-      <div><b>${esc(o.jobsite_address)}</b> <span class="pill${done ? " done" : ""}">${stText(o.status)}</span><br>
-        <span class="muted">${esc(o.customer_name)} · ${esc(o.customer_email)}${isOwner() ? " · Photographer: " + esc(nameOf(o.assigned_member_id)) : ""}</span><br>
+      <div><b>${esc(o.jobsite_address)}</b> <span class="pill">${stText(o.status)}</span><br>
+        <span class="muted">${esc(o.customer_name)} · ${esc(o.customer_email)}${isStaff() ? " · Photographer: " + esc(nameOf(o.assigned_member_id)) : ""}</span><br>
         <span class="muted">Shoot ${o.scheduled_date} · ${o.sqft.toLocaleString()} sqft · ${esc(Object.keys(o.addons || {}).join(", ") || "no add-ons")}</span></div>
-      <div style="text-align:right"><span class="due">Due ${o.due_date}${late ? " (overdue)" : ""}</span><br><span class="muted">Pay ${$(o.estimated_payout_cents)}</span></div>
+      <div style="text-align:right"><span class="due">Due ${o.due_date}${late ? " (overdue)" : ""}</span></div>
+      <div class="muted fin" style="grid-column:1/-1">${finLine(o)}</div>
       <div class="muted" style="grid-column:1/-1">Access: ${esc(o.access_notes || "none given")}<br>Also shoot: ${esc(extras)}${o.notes ? "<br>Notes: " + esc(o.notes) : ""}</div>
-      ${action}
-    </div>`;
-  }).join("") : '<p class="muted">No jobs yet.</p>';
+      ${action}</div>`;
+  }).join("") : '<p class="muted">No active jobs.</p>';
   const run = async (f, fn, body, okMsg) => {
     const btn = f.querySelector("button"); btn.disabled = true;
     const { data, error } = await sb.functions.invoke(fn, { body });
     if (error || data?.error) { let m = data?.error || "Something went wrong."; try { m = (await error.context.json()).error || m; } catch {} say(m); btn.disabled = false; return; }
     say(okMsg, "ok"); load();
   };
-  document.querySelectorAll("[data-raw]").forEach((f) => (f.onsubmit = (e) => { e.preventDefault(); run(f, "submit-raw", { order_id: f.dataset.raw, raw_url: f.querySelector("input").value.trim() }, "Submitted. The owner was notified."); }));
-  document.querySelectorAll("[data-done]").forEach((f) => (f.onsubmit = (e) => { e.preventDefault(); run(f, "complete-job", { order_id: f.dataset.done, delivery_url: f.querySelector("input").value.trim() }, "Completed. The customer was emailed."); }));
+  document.querySelectorAll("[data-raw]").forEach((f) => (f.onsubmit = (e) => { e.preventDefault(); run(f, "submit-raw", { order_id: f.dataset.raw, raw_url: f.querySelector("input").value.trim() }, "Submitted. The team was notified."); }));
+  document.querySelectorAll("[data-done]").forEach((f) => (f.onsubmit = (e) => { e.preventDefault(); run(f, "complete-job", { order_id: f.dataset.done, delivery_url: f.querySelector("input").value.trim() }, "Completed. The customer was emailed, and the job moved to Past jobs."); }));
 }
 
 function drawJobCal() {
@@ -181,47 +228,76 @@ function drawJobCal() {
     let h = "";
     orders.filter((o) => o.scheduled_date === d).forEach((o) => (h += `<span class="tag shoot" title="${esc(o.jobsite_address)}">${esc(o.jobsite_address)}</span>`));
     orders.filter((o) => o.due_date === d && o.status !== "completed").forEach((o) => (h += `<span class="tag due" title="Due: ${esc(o.jobsite_address)}">Due: ${esc(o.jobsite_address)}</span>`));
-    off.filter((t) => t.off_date === d).forEach((t) => (h += `<span class="tag off">${isOwner() ? esc(nameOf(t.member_id)) + ": " : ""}Off</span>`));
+    off.filter((t) => t.off_date === d).forEach((t) => (h += `<span class="tag off">${isStaff() ? esc(nameOf(t.member_id)) + ": " : ""}Off</span>`));
     return h;
   };
   cal(g("jcal"), jst, cell);
 }
 
+// ---------- Past jobs + export ----------
+function download(name, rows) {
+  const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const blob = new Blob(["\ufeff" + rows.map((r) => r.map(q).join(",")).join("\r\n")], { type: "text/csv" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function pastRows(raw) {
+  const [fh, ff] = fin();
+  const done = orders.filter((o) => o.status === "completed").sort((a, b) => (b.completed_at || "").localeCompare(a.completed_at || ""));
+  const head = ["Completed", "Shoot date", "Address", "Customer", ...(isStaff() ? ["Photographer"] : []), "Sq ft", "Add-ons", ...fh];
+  const rows = done.map((o) => [(o.completed_at || "").slice(0, 10), o.scheduled_date, o.jobsite_address, o.customer_name,
+    ...(isStaff() ? [nameOf(o.assigned_member_id)] : []), o.sqft, Object.keys(o.addons || {}).join(", ") || "none",
+    ...ff(o).map((c) => (raw ? toDollars(c || 0) : $(c || 0)))]);
+  return [head, rows];
+}
+function drawPast() {
+  const [head, rows] = pastRows(false);
+  g("past").innerHTML = rows.length ? `<div style="overflow-x:auto"><table><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>` +
+    rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("") + "</tbody></table></div>" : '<p class="muted">No past jobs yet. Completed jobs show up here.</p>';
+}
+g("exportPast").onclick = () => { const [h, r] = pastRows(true); download(`past-jobs-${todayET()}.csv`, [h, ...r]); };
+
+// ---------- Availability (full days only) ----------
 const selMember = () => g("mem").value || me.id;
 function drawAvail() {
   const id = selMember(), mine = off.filter((t) => t.member_id === id);
   cal(g("acal"), ast, (d) => (mine.some((x) => x.off_date === d) ? '<span class="tag off">Off</span>' : ""),
     async (d) => {
       if (d < todayET()) return;
-      const allDay = mine.find((x) => x.off_date === d);
-      const r = allDay ? await sb.from("time_off").delete().eq("id", allDay.id) : await sb.from("time_off").insert({ member_id: id, off_date: d });
+      const day = mine.find((x) => x.off_date === d);
+      const r = day ? await sb.from("time_off").delete().eq("id", day.id) : await sb.from("time_off").insert({ member_id: id, off_date: d });
       if (r.error) say("Could not save. " + r.error.message); else { say(""); await load(); }
     });
 }
 g("mem").onchange = drawAvail;
 
+// ---------- Pay ----------
 function drawPay() {
-  const sum = (a) => a.reduce((s, o) => s + o.estimated_payout_cents, 0);
-  const pend = orders.filter((o) => o.status !== "completed"), done = orders.filter((o) => o.status === "completed");
-  const rows = orders.map((o) => `<tr><td>${o.due_date}</td><td>${esc(o.jobsite_address)}</td>${isOwner() ? `<td>${esc(nameOf(o.assigned_member_id))}</td>` : ""}<td>${stText(o.status)}</td><td class="n">${$(o.estimated_payout_cents)}</td></tr>`).join("");
-  g("pay").innerHTML = `<p><b>Total estimated pay: ${$(sum(orders))}</b><br><span class="muted">To do ${$(sum(pend))} · Completed ${$(sum(done))}</span></p>
-    <div style="overflow-x:auto"><table><thead><tr><th>Due</th><th>Job</th>${isOwner() ? "<th>Photographer</th>" : ""}<th>Status</th><th class="n">Est. pay</th></tr></thead><tbody>${rows || `<tr><td colspan="5" class="muted">No jobs yet.</td></tr>`}</tbody></table></div>`;
+  const [h, f] = fin();
+  const sums = (list) => { const t = h.map(() => 0); list.forEach((o) => f(o).forEach((c, i) => (t[i] += c || 0))); return h.map((x, i) => `${x} ${$(t[i])}`).join(" · "); };
+  const done = orders.filter((o) => o.status === "completed"), todo = orders.filter((o) => o.status !== "completed");
+  const rows = orders.map((o) => `<tr><td>${o.due_date}</td><td>${esc(o.jobsite_address)}</td>${isStaff() ? `<td>${esc(nameOf(o.assigned_member_id))}</td>` : ""}<td>${stText(o.status)}</td>${f(o).map((c) => `<td class="n">${$(c || 0)}</td>`).join("")}</tr>`).join("");
+  g("payBox").innerHTML = `<p><b>All jobs:</b> ${sums(orders)}<br><span class="muted">Still to do: ${sums(todo)}<br>Completed: ${sums(done)}</span></p>
+    <div style="overflow-x:auto"><table><thead><tr><th>Due</th><th>Job</th>${isStaff() ? "<th>Photographer</th>" : ""}<th>Status</th>${h.map((x) => `<th class="n">${esc(x)}</th>`).join("")}</tr></thead>
+    <tbody>${rows || `<tr><td colspan="9" class="muted">No jobs yet.</td></tr>`}</tbody></table></div>`;
 }
+
+// ---------- Team & areas ----------
 function drawAreas() {
-  if (!isOwner()) return;
+  if (!isMgr()) return;
   const id = g("am").value, mine = mregs.filter((x) => x.member_id === id);
   g("areas").innerHTML = `<table><thead><tr><th>Covers</th><th>City</th><th class="n">Extra charge ($)</th></tr></thead><tbody>` + regions.map((r) => {
     const m = mine.find((x) => x.region_code === r.code);
     return `<tr><td><input type="checkbox" data-c="${esc(r.code)}" ${m ? "checked" : ""} aria-label="Covers ${esc(r.name)}"></td><td>${esc(r.name)}, ${esc(r.state)}</td>
-      <td class="n"><input type="number" min="0" step="0.01" style="width:110px" data-u="${esc(r.code)}" value="${m ? (m.upcharge_cents / 100).toFixed(2) : "0.00"}" aria-label="Extra charge for ${esc(r.name)}"></td></tr>`;
+      <td class="n"><input type="number" min="0" step="0.01" style="width:110px" data-u="${esc(r.code)}" value="${m ? toDollars(m.upcharge_cents) : "0.00"}" aria-label="Extra charge for ${esc(r.name)}"></td></tr>`;
   }).join("") + "</tbody></table>";
 }
 g("am").onchange = drawAreas;
 g("saveAreas").onclick = async () => {
   const id = g("am").value, rows = [], drop = [];
   g("areas").querySelectorAll("[data-c]").forEach((c) => {
-    const code = c.dataset.c, v = parseFloat(g("areas").querySelector(`[data-u="${code}"]`).value || "0");
-    if (c.checked) rows.push({ member_id: id, region_code: code, upcharge_cents: Math.max(0, Math.round(v * 100)) }); else drop.push(code);
+    const code = c.dataset.c;
+    if (c.checked) rows.push({ member_id: id, region_code: code, upcharge_cents: toCents(g("areas").querySelector(`[data-u="${code}"]`).value) }); else drop.push(code);
   });
   let e1, e2;
   if (rows.length) ({ error: e1 } = await sb.from("member_regions").upsert(rows, { onConflict: "member_id,region_code" }));
@@ -236,8 +312,10 @@ g("cf").onsubmit = async (e) => {
   const { error } = await sb.from("regions").insert({ code, name, state, zips });
   if (error) say("Could not add city. It may already exist."); else { say(name + " added. Now tick it for the photographers who cover it.", "ok"); g("cf").reset(); g("cs").value = "WV"; load(); }
 };
+
+// ---------- Coupons ----------
 function drawCoupons() {
-  if (!isOwner()) return;
+  if (!isMgr()) return;
   const fmt = (c) => (c.kind === "percent" ? c.value + "% off" : $(c.value) + " off");
   g("clist").innerHTML = coupons.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Code</th><th>Discount</th><th>Expires</th><th>Used</th><th>Active</th><th></th></tr></thead><tbody>` +
     coupons.map((c) => `<tr><td><b>${esc(c.code)}</b></td><td>${fmt(c)}</td><td>${c.expires_on || "Never"}</td><td>${c.uses}${c.max_uses ? " / " + c.max_uses : ""}</td>
@@ -261,27 +339,52 @@ g("cpf").onsubmit = async (e) => {
     expires_on: g("ce").value || null, max_uses: g("cm").value ? +g("cm").value : null });
   if (error) say("Could not add coupon. That code may already exist."); else { say("Coupon added.", "ok"); g("cpf").reset(); load(); }
 };
+
+// ---------- Add-ons, pay, who offers what ----------
 function drawAddons() {
-  if (!isOwner()) return;
-  g("alist").innerHTML = addonRows.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Name</th><th>Price ($)</th><th>Available</th><th></th></tr></thead><tbody>` +
-    addonRows.map((a) => `<tr style="${a.active ? "" : "opacity:.5"}"><td><input type="text" data-n="${esc(a.code)}" value="${esc(a.label)}" aria-label="Name"></td>
-      <td><input type="number" min="0" step="0.01" style="width:110px" data-p="${esc(a.code)}" value="${(a.price_cents / 100).toFixed(2)}" aria-label="Price"></td>
+  if (!isMgr()) return;
+  const pay = (code) => apay.find((x) => x.addon_code === code) || { photographer_pay_cents: 0, editor_pay_cents: 0 };
+  g("alist").innerHTML = addonRows.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Name</th><th>Customer price ($)</th><th>Photographer pay ($)</th><th>Editor pay ($)</th><th>Available</th><th></th></tr></thead><tbody>` +
+    addonRows.map((a) => { const p = pay(a.code); return `<tr style="${a.active ? "" : "opacity:.5"}">
+      <td><input type="text" data-n="${esc(a.code)}" value="${esc(a.label)}" aria-label="Name"></td>
+      <td><input type="number" min="0" step="0.01" style="width:100px" data-p="${esc(a.code)}" value="${toDollars(a.price_cents)}" aria-label="Customer price"></td>
+      <td><input type="number" min="0" step="0.01" style="width:100px" data-ph="${esc(a.code)}" value="${toDollars(p.photographer_pay_cents)}" aria-label="Photographer pay"></td>
+      <td><input type="number" min="0" step="0.01" style="width:100px" data-ed="${esc(a.code)}" value="${toDollars(p.editor_pay_cents)}" aria-label="Editor pay"></td>
       <td><input type="checkbox" data-a="${esc(a.code)}" ${a.active ? "checked" : ""} aria-label="Available"></td>
-      <td><button class="btn sm ghost" data-d="${esc(a.code)}">Delete</button></td></tr>`).join("") + "</tbody></table></div>" : '<p class="muted">No add-ons yet.</p>';
-  const upd = async (code, patch) => {
-    const { error } = await sb.from("addon_prices").update(patch).eq("code", code);
-    if (error) say("Could not save. " + error.message); else { say("Saved.", "ok"); load(); }
-  };
-  g("alist").querySelectorAll("[data-n]").forEach((i) => (i.onchange = () => i.value.trim() && upd(i.dataset.n, { label: i.value.trim() })));
-  g("alist").querySelectorAll("[data-p]").forEach((i) => (i.onchange = () => upd(i.dataset.p, { price_cents: Math.max(0, Math.round(parseFloat(i.value || "0") * 100)) })));
-  g("alist").querySelectorAll("[data-a]").forEach((i) => (i.onchange = () => upd(i.dataset.a, { active: i.checked })));
-  g("alist").querySelectorAll("[data-d]").forEach((b) => (b.onclick = async () => {
+      <td><button class="btn sm ghost" data-d="${esc(a.code)}">Delete</button></td></tr>`; }).join("") + "</tbody></table></div>" : '<p class="muted">No add-ons yet.</p>';
+  const done = (error) => { if (error) say("Could not save. " + error.message); else { say("Saved.", "ok"); load(); } };
+  const upd = async (code, patch) => done((await sb.from("addon_prices").update(patch).eq("code", code)).error);
+  const updPay = async (code, patch) => done((await sb.from("addon_pay").upsert({ addon_code: code, ...patch }, { onConflict: "addon_code" })).error);
+  const A = g("alist");
+  A.querySelectorAll("[data-n]").forEach((i) => (i.onchange = () => i.value.trim() && upd(i.dataset.n, { label: i.value.trim() })));
+  A.querySelectorAll("[data-p]").forEach((i) => (i.onchange = () => upd(i.dataset.p, { price_cents: toCents(i.value) })));
+  A.querySelectorAll("[data-ph]").forEach((i) => (i.onchange = () => updPay(i.dataset.ph, { photographer_pay_cents: toCents(i.value) })));
+  A.querySelectorAll("[data-ed]").forEach((i) => (i.onchange = () => updPay(i.dataset.ed, { editor_pay_cents: toCents(i.value) })));
+  A.querySelectorAll("[data-a]").forEach((i) => (i.onchange = () => upd(i.dataset.a, { active: i.checked })));
+  A.querySelectorAll("[data-d]").forEach((b) => (b.onclick = async () => {
     if (!confirm("Delete this add-on for good? To just hide it, untick Available instead.")) return;
     const { error } = await sb.from("addon_prices").delete().eq("code", b.dataset.d);
     if (error) say("Could not delete. " + error.message); else { say("Deleted.", "ok"); load(); }
   }));
+  g("rEdit").value = toDollars(settings.editing_fee ?? 2500); g("rCut").value = toDollars(settings.threshold ?? 13500);
+  g("rLow").value = toDollars(settings.low_rate ?? 5025); g("rHigh").value = toDollars(settings.high_rate ?? 5550);
   drawX();
 }
+g("rf").onsubmit = async (e) => {
+  e.preventDefault();
+  const rows = [["editing_fee", "rEdit"], ["threshold", "rCut"], ["low_rate", "rLow"], ["high_rate", "rHigh"]].map(([key, id]) => ({ key, value_cents: toCents(g(id).value) }));
+  const { error } = await sb.from("pay_settings").upsert(rows, { onConflict: "key" });
+  if (error) say("Could not save pay rules. " + error.message); else { say("Pay rules saved. They apply to new orders.", "ok"); load(); }
+};
+g("apf").onsubmit = async (e) => {
+  e.preventDefault();
+  const label = g("an").value.trim(), code = label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  const r1 = await sb.from("addon_prices").insert({ code, label, price_cents: toCents(g("ap").value) });
+  if (r1.error) { say("Could not add. An add-on with that name may already exist."); return; }
+  const r2 = await sb.from("addon_pay").insert({ addon_code: code, photographer_pay_cents: toCents(g("aph").value), editor_pay_cents: toCents(g("ape").value) });
+  if (r2.error) say("Added, but pay amounts didn't save. Set them in the table. " + r2.error.message); else say(label + " added.", "ok");
+  g("apf").reset(); g("aph").value = "0"; g("ape").value = "0"; load();
+};
 function drawX() {
   const id = g("xm").value, no = excl.filter((x) => x.member_id === id).map((x) => x.addon_code);
   g("xlist").innerHTML = addonRows.map((a) => `<label class="check"><input type="checkbox" data-x="${esc(a.code)}" ${no.includes(a.code) ? "" : "checked"}> <span>${esc(a.label)}</span></label>`).join("");
@@ -289,19 +392,22 @@ function drawX() {
 g("xm").onchange = drawX;
 g("saveX").onclick = async () => {
   const id = g("xm").value; if (!id) return;
-  const off = [], on = [];
-  g("xlist").querySelectorAll("[data-x]").forEach((c) => (c.checked ? on : off).push(c.dataset.x));
+  const offs = [], ons = [];
+  g("xlist").querySelectorAll("[data-x]").forEach((c) => (c.checked ? ons : offs).push(c.dataset.x));
   let e1, e2;
-  if (off.length) ({ error: e1 } = await sb.from("member_addon_exclusions").upsert(off.map((a) => ({ member_id: id, addon_code: a })), { onConflict: "member_id,addon_code" }));
-  if (on.length) ({ error: e2 } = await sb.from("member_addon_exclusions").delete().eq("member_id", id).in("addon_code", on));
+  if (offs.length) ({ error: e1 } = await sb.from("member_addon_exclusions").upsert(offs.map((a) => ({ member_id: id, addon_code: a })), { onConflict: "member_id,addon_code" }));
+  if (ons.length) ({ error: e2 } = await sb.from("member_addon_exclusions").delete().eq("member_id", id).in("addon_code", ons));
   if (e1 || e2) say("Could not save. " + (e1 || e2).message); else { say("Saved.", "ok"); load(); }
 };
-g("apf").onsubmit = async (e) => {
-  e.preventDefault();
-  const label = g("an").value.trim(), code = label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
-  const { error } = await sb.from("addon_prices").insert({ code, label, price_cents: Math.max(0, Math.round(parseFloat(g("ap").value) * 100)) });
-  if (error) say("Could not add. An add-on with that name may already exist."); else { say(label + " added.", "ok"); g("apf").reset(); load(); }
-};
+
+// ---------- Roles (info only) ----------
+function drawRoles() {
+  if (!isStaff()) return;
+  const rank = { ceo: 0, coo: 1, admin: 2, photographer: 3 };
+  const rows = [...members].sort((a, b) => (rank[a.role] - rank[b.role]) || a.name.localeCompare(b.name));
+  g("roles").innerHTML = `<table><thead><tr><th>Name</th><th>Role</th><th>Email</th></tr></thead><tbody>` +
+    rows.map((m) => `<tr><td>${esc(m.name)}</td><td><b>${esc(ROLES[m.role] || m.role)}</b></td><td>${esc(m.email)}</td></tr>`).join("") + "</tbody></table>";
+}
 start();
 </script>
 </body>
