@@ -10,7 +10,7 @@
 </head>
 <body>
 <div class="wrap">
-  <nav><a class="brand" href="index.html"><img src="logo.png" alt=""><span>Kaleidoscope Studios Real Estate Media</span></a><a href="about.html">About</a><a class="btn sm" href="order.html">Order photos</a></nav>
+  <nav><a class="brand" href="index.html"><img src="logo.png?v=3" alt=""><span>Kaleidoscope Studios Real Estate Media</span></a><a href="about.html">About</a><a class="btn sm" href="order.html">Order photos</a></nav>
   <div id="banner"></div>
   <main class="order">
     <form id="f" class="panel" novalidate>
@@ -65,7 +65,7 @@ const $id = (i) => document.getElementById(i);
 const regionRow = () => regions.find((r) => r.code === $id("region").value);
 const banner = (t) => ($id("banner").innerHTML = `<div class="msg err">${esc(t)}</div>`);
 const picked = () => document.querySelector("input[name=sdate]:checked")?.value || "";
-const codes = () => [...document.querySelectorAll("#mainItems input:checked, #addons input:checked")].map((c) => c.value);
+const codes = () => [...document.querySelectorAll("#mainItems input:checked, #addons input:checked")].filter((c) => !c.dataset.static).map((c) => c.value);
 const areas = () => [...document.querySelectorAll("input[name=ea]:checked")].map((c) => c.value);
 
 async function init() {
@@ -100,7 +100,8 @@ function drawItems() {
     return `<label class="check${lock ? " locked" : ""}"><input type="checkbox" value="${esc(a.code)}" ${on ? "checked" : ""} ${lock ? "disabled" : ""}> <span>${esc(a.label)}${price}</span></label>`;
   };
   const main = items.filter((a) => a.section === "main"), add = items.filter((a) => a.section !== "main");
-  $id("mainItems").innerHTML = main.map(one).join(""); $id("mainWrap").hidden = !main.length;
+  $id("mainItems").innerHTML = main.length ? main.map(one).join("") : '<label class="check locked"><input type="checkbox" checked disabled data-static> <span>Professional photography <span class="muted">(included)</span></span></label>';
+  $id("mainWrap").hidden = false;
   $id("addons").innerHTML = add.map(one).join(""); $id("addonWrap").hidden = !add.length;
 }
 
@@ -139,10 +140,15 @@ function scheduleQuote() { clearTimeout(qTimer); qTimer = setTimeout(refreshQuot
 async function refreshQuote() {
   const seq = ++qSeq, sq = +$id("sqft").value, rg = regionRow(), day = picked() || dates[0]?.day;
   if (!rg || !(sq > 0) || !day) { quoteData = null; qError = ""; render(); return; }
-  const { data, error } = await sb.functions.invoke("quote", { body: { region_code: rg.code, sqft: sq, scheduled_date: day, addons: codes(), coupon_code: coupon ? coupon.code : "" } });
+  const { data, error } = await sb.rpc("quote_order", { p_region: rg.code, p_sqft: sq, p_date: day, p_addons: codes(), p_coupon: coupon ? coupon.code : "" });
   if (seq !== qSeq) return;
   if (data?.lines) { quoteData = data; qError = ""; }
-  else { quoteData = null; qError = "Could not calculate your price."; try { qError = (await error.context.json()).error || qError; } catch {} }
+  else {
+    quoteData = null; if (error) console.error(error);
+    if (error?.code === "P0001") qError = error.message;                       // a plain-English reason from the price calculator
+    else if (error?.code === "PGRST202") qError = "The price calculator isn't installed yet (owner: run update_v8.sql in Supabase).";
+    else qError = `Could not calculate your price. Please try again or contact us. (Code: ${error?.code || "none"})`;
+  }
   render();
 }
 

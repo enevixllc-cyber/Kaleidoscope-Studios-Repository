@@ -11,7 +11,7 @@
 </head>
 <body>
 <div class="wrap">
-  <nav><a class="brand" href="index.html"><img src="logo.png" alt=""><span>Kaleidoscope Studios Real Estate Media</span></a><span id="who" class="muted"></span><button id="out" class="btn sm ghost" hidden>Log out</button></nav>
+  <nav><a class="brand" href="index.html"><img src="logo.png?v=3" alt=""><span>Kaleidoscope Studios Real Estate Media</span></a><span id="who" class="muted"></span><button id="out" class="btn sm ghost" hidden>Log out</button></nav>
 
   <section id="login" class="panel" style="max-width:380px;margin:48px auto">
     <h2>Team log in</h2>
@@ -62,21 +62,21 @@
 
     <div class="panel-tab" id="t-addons" hidden>
       <h2>Services, add-ons and pay</h2>
-      <p class="muted">These are the checkboxes on the order page. "Shows under" picks the group: What would you like done? or Add-ons. <b>Pre-checked</b> ticks it for the customer. <b>Locked</b> (with pre-checked) means they can't untick it. Untick <b>Available</b> to cross it out. A price of $0 shows as "included". Photographer pay and Editor pay are what each item adds to those payouts. Edits save when you click away.</p>
+      <p class="muted">These are the checkboxes on the order page. "Shows under" picks the group: What would you like done? or Add-ons. <b>Pre-checked</b> ticks it for the customer. <b>Locked</b> (with pre-checked) means they can't untick it. Untick <b>Available</b> to cross it out. A price of $0 shows as "included". Photographer pay is what an item adds to the photographer's payout. Extra editing cost is added on top of the standard editing fee (set under Pay rules, further down this page), for example +$5 for Professional photography. Edits save when you click away.</p>
       <div id="alist"></div>
       <div class="panel" style="margin-top:20px"><h3>Add a new add-on</h3>
         <form id="apf" class="row"><div><label for="an">Name</label><input type="text" id="an" required></div>
           <div><label for="asec">Shows under</label><select id="asec"><option value="addon">Add-ons</option><option value="main">What would you like done?</option></select></div>
           <div><label for="ap">Customer price ($)</label><input type="number" id="ap" min="0" step="0.01" required></div>
           <div><label for="aph">Photographer pay ($)</label><input type="number" id="aph" min="0" step="0.01" value="0"></div>
-          <div><label for="ape">Editor pay ($)</label><input type="number" id="ape" min="0" step="0.01" value="0"></div>
+          <div><label for="ape">Extra editing cost ($)</label><input type="number" id="ape" min="0" step="0.01" value="0"></div>
           <div><label class="check"><input type="checkbox" id="ainc"> <span>Pre-checked (included)</span></label><label class="check"><input type="checkbox" id="alock"> <span>Locked (can't be unticked)</span></label></div>
           <div><button class="btn" type="submit">Add item</button></div></form></div>
 
       <h2 style="margin-top:40px">Pay rules</h2>
       <p class="muted">Photographer pay = base rate + city extra charge + add-on photographer pay. Editing cost = editing fee + add-on editor pay. The base rate depends on the base photo price (the square-footage price, before add-ons). Changes apply to new orders only. Existing orders keep their saved numbers.</p>
       <div class="panel"><form id="rf" class="row">
-        <div><label for="rEdit">Editing fee per job ($)</label><input type="number" id="rEdit" min="0" step="0.01" required></div>
+        <div><label for="rEdit">Standard editing fee per job ($)</label><input type="number" id="rEdit" min="0" step="0.01" required></div>
         <div><label for="rCut">Base price cutoff ($)</label><input type="number" id="rCut" min="0" step="0.01" required></div>
         <div><label for="rLow">Photographer base pay at or under cutoff ($)</label><input type="number" id="rLow" min="0" step="0.01" required></div>
         <div><label for="rHigh">Photographer base pay over cutoff ($)</label><input type="number" id="rHigh" min="0" step="0.01" required></div>
@@ -241,8 +241,9 @@ function drawJobs() {
       <div style="text-align:right"><span class="due">Due ${o.due_date}${late ? " (overdue)" : ""}</span></div>
       <div class="muted fin" style="grid-column:1/-1">${finLine(o)}</div>
       <div class="muted" style="grid-column:1/-1">Access: ${esc(o.access_notes || "none given")}<br>Also shoot: ${esc(extras)}${o.notes ? "<br>Notes: " + esc(o.notes) : ""}</div>
-      ${action}</div>`;
+      ${action}${isMgr() ? `<div style="grid-column:1/-1"><button class="btn sm ghost" data-del-job="${o.id}" data-addr="${esc(o.jobsite_address)}" type="button" aria-label="Delete job" title="Delete job">✕</button></div>` : ""}</div>`;
   }).join("") : '<p class="muted">No active jobs.</p>';
+  bindDel(g("jobs"));
   const run = async (f, fn, body, okMsg) => {
     const btn = f.querySelector("button"); btn.disabled = true;
     const { data, error } = await sb.functions.invoke(fn, { body });
@@ -252,6 +253,13 @@ function drawJobs() {
   document.querySelectorAll("[data-raw]").forEach((f) => (f.onsubmit = (e) => { e.preventDefault(); run(f, "submit-raw", { order_id: f.dataset.raw, raw_url: f.querySelector("input").value.trim() }, "Submitted. The team was notified."); }));
   document.querySelectorAll("[data-done]").forEach((f) => (f.onsubmit = (e) => { e.preventDefault(); run(f, "complete-job", { order_id: f.dataset.done, delivery_url: f.querySelector("input").value.trim() }, "Completed. The customer was emailed, and the job moved to Past jobs."); }));
 }
+
+async function deleteJob(id, addr) {
+  if (!confirm(`Delete the job at ${addr}?\n\nThis can't be undone. It also removes the job from pay and revenue totals.`)) return;
+  const { error } = await sb.rpc("delete_order", { p_id: id });
+  if (error) say("Could not delete. " + error.message); else { say("Job deleted.", "ok"); load(); }
+}
+function bindDel(scope) { scope.querySelectorAll("[data-del-job]").forEach((b) => (b.onclick = () => deleteJob(b.dataset.delJob, b.dataset.addr))); }
 
 function drawJobCal() {
   const cell = (d) => {
@@ -278,12 +286,13 @@ function pastRows(raw) {
   const rows = done.map((o) => [(o.completed_at || "").slice(0, 10), o.scheduled_date, o.jobsite_address, o.customer_name,
     ...(isStaff() ? [nameOf(o.assigned_member_id)] : []), o.sqft, Object.keys(o.addons || {}).map(pretty).join(", ") || "none",
     ...ff(o).map((c) => (raw ? toDollars(c || 0) : $(c || 0)))]);
-  return [head, rows];
+  return [head, rows, done];
 }
 function drawPast() {
-  const [head, rows] = pastRows(false);
-  g("past").innerHTML = rows.length ? `<div style="overflow-x:auto"><table><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>` +
-    rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("") + "</tbody></table></div>" : '<p class="muted">No past jobs yet. Completed jobs show up here.</p>';
+  const [head, rows, done] = pastRows(false);
+  g("past").innerHTML = rows.length ? `<div style="overflow-x:auto"><table><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}${isMgr() ? "<th></th>" : ""}</tr></thead><tbody>` +
+    rows.map((r, i) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}${isMgr() ? `<td><button class="btn sm ghost" data-del-job="${done[i].id}" data-addr="${esc(done[i].jobsite_address)}" type="button" aria-label="Delete job" title="Delete job">✕</button></td>` : ""}</tr>`).join("") + "</tbody></table></div>" : '<p class="muted">No past jobs yet. Completed jobs show up here.</p>';
+  bindDel(g("past"));
 }
 g("exportPast").onclick = () => { const [h, r] = pastRows(true); download(`past-jobs-${todayET()}.csv`, [h, ...r]); };
 
@@ -376,16 +385,20 @@ function drawAddons() {
   const pay = (code) => apay.find((x) => x.addon_code === code) || { photographer_pay_cents: 0, editor_pay_cents: 0 };
   const num = (attr, code, cents, label) => `<input type="number" min="0" step="0.01" style="width:96px" ${attr}="${esc(code)}" value="${toDollars(cents)}" aria-label="${label}">`;
   const box = (attr, code, on, label) => `<input type="checkbox" ${attr}="${esc(code)}" ${on ? "checked" : ""} aria-label="${label}">`;
-  g("alist").innerHTML = addonRows.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Name</th><th>Shows under</th><th>Customer price ($)</th><th>Photographer pay ($)</th><th>Editor pay ($)</th><th>Pre-checked</th><th>Locked</th><th>Available</th><th></th></tr></thead><tbody>` +
+  g("alist").innerHTML = addonRows.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Name</th><th>Shows under</th><th>Customer price ($)</th><th>Photographer pay ($)</th><th>Extra editing cost ($)</th><th>Pre-checked</th><th>Locked</th><th>Available</th><th></th></tr></thead><tbody>` +
     addonRows.map((a) => { const p = pay(a.code); return `<tr style="${a.active ? "" : "opacity:.5"}">
       <td><input type="text" data-n="${esc(a.code)}" value="${esc(a.label)}" aria-label="Name"></td>
       <td><select data-s="${esc(a.code)}" aria-label="Shows under"><option value="main"${a.section === "main" ? " selected" : ""}>What would you like done?</option><option value="addon"${a.section !== "main" ? " selected" : ""}>Add-ons</option></select></td>
-      <td>${num("data-p", a.code, a.price_cents, "Customer price")}</td><td>${num("data-ph", a.code, p.photographer_pay_cents, "Photographer pay")}</td><td>${num("data-ed", a.code, p.editor_pay_cents, "Editor pay")}</td>
+      <td>${num("data-p", a.code, a.price_cents, "Customer price")}</td><td>${num("data-ph", a.code, p.photographer_pay_cents, "Photographer pay")}</td><td>${num("data-ed", a.code, p.editor_pay_cents, "Extra editing cost")}</td>
       <td>${box("data-i", a.code, a.included, "Pre-checked")}</td><td>${box("data-l", a.code, a.locked, "Locked")}</td><td>${box("data-a", a.code, a.active, "Available")}</td>
       <td><button class="btn sm ghost" data-d="${esc(a.code)}">Delete</button></td></tr>`; }).join("") + "</tbody></table></div>" : '<p class="muted">Nothing here yet.</p>';
   const done = (error) => { if (error) say("Could not save. " + error.message); else { say("Saved.", "ok"); load(); } };
   const upd = async (code, patch) => done((await sb.from("addon_prices").update(patch).eq("code", code)).error);
   const updPay = async (code, patch) => done((await sb.from("addon_pay").upsert({ addon_code: code, ...patch }, { onConflict: "addon_code" })).error);
+  const warn = [];
+  if (addonRows.length && !("section" in addonRows[0])) warn.push("The database update update_v6.sql hasn't been run yet, so Shows under, Pre-checked, and Locked won't save and Professional photography won't exist.");
+  if (!Object.keys(settings).length) warn.push("The database update update_v5.sql hasn't been run (the pay rules table is empty), so pay rules won't save.");
+  if (warn.length) g("alist").insertAdjacentHTML("afterbegin", warn.map((w) => `<div class="msg err">${esc(w)}</div>`).join(""));
   const A = g("alist");
   A.querySelectorAll("[data-n]").forEach((i) => (i.onchange = () => i.value.trim() && upd(i.dataset.n, { label: i.value.trim() })));
   A.querySelectorAll("[data-s]").forEach((i) => (i.onchange = () => upd(i.dataset.s, { section: i.value })));
