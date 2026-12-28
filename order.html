@@ -21,6 +21,7 @@
       <label for="region">City</label>
       <select id="region" required><option value="">Select your city…</option></select>
       <div class="row"><div><label for="sqft">Square footage</label><input type="number" id="sqft" min="1" step="1" required></div><div></div></div>
+      <p id="sqftMsg" class="muted" aria-live="polite"></p>
       <div id="mainWrap"><label>What would you like done?</label><div id="mainItems"></div></div>
       <div id="addonWrap"><label>Add-ons</label><div id="addons"><p class="muted">Loading…</p></div></div>
       <label>Also shoot (choose one)</label>
@@ -59,7 +60,7 @@
 <script src="config.js"></script>
 <script src="app.js"></script>
 <script>
-let regions = [], items = [], dates = [], offered = null, coupon = null, lastRegion = null, lastKey = null;
+let maxSqft = 0, regions = [], items = [], dates = [], offered = null, coupon = null, lastRegion = null, lastKey = null;
 let qSeq = 0, qTimer, quoteData = null, qError = "", drawn = false, toastTimer;
 const $id = (i) => document.getElementById(i);
 const regionRow = () => regions.find((r) => r.code === $id("region").value);
@@ -80,6 +81,10 @@ async function init() {
   $id("region").innerHTML += states.map((s) => `<optgroup label="${esc(s)}">` +
     regions.filter((r) => r.state === s).map((r) => `<option value="${esc(r.code)}">${esc(r.name)}, ${esc(r.state)}</option>`).join("") + "</optgroup>").join("");
   drawItems(); drawn = true;
+  const top = await sb.from("pricing_tiers").select("max_sqft").order("max_sqft", { ascending: false }).limit(1);
+  maxSqft = top.data?.[0]?.max_sqft || 0;
+  if (maxSqft) $id("sqft").max = maxSqft;
+  capSqft();
   const p = new URLSearchParams(location.search);
   if (p.get("success")) $id("banner").innerHTML = '<div class="msg ok">Payment received. Check your email for confirmation.</div>';
   if (p.get("canceled")) $id("banner").innerHTML = '<div class="msg err">Payment canceled. Your order was not placed.</div>';
@@ -111,7 +116,17 @@ async function loadRegion() {
   drawItems();
 }
 
+// Never allow more than the last row of the price table.
+function capSqft() {
+  const el = $id("sqft");
+  if (!maxSqft || +el.value <= maxSqft) return false;
+  el.value = maxSqft;
+  $id("sqftMsg").textContent = `The largest size you can book online is ${maxSqft.toLocaleString()} sq ft. For a bigger home, contact us.`;
+  return true;
+}
+
 async function onInput(e) {
+  if (e.target.id === "sqft" && !capSqft()) $id("sqftMsg").textContent = "";
   $id("err").innerHTML = "";
   if (e.target.name === "ea") {                       // N/A is exclusive
     const na = document.querySelector("input[name=ea][value=na]");

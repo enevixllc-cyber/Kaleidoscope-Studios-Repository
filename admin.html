@@ -61,10 +61,10 @@
     </div>
 
     <div class="panel-tab" id="t-addons" hidden>
-      <h2>Services, add-ons and pay</h2>
-      <p class="muted">These are the checkboxes on the order page. "Shows under" picks the group: What would you like done? or Add-ons. <b>Pre-checked</b> ticks it for the customer. <b>Locked</b> (with pre-checked) means they can't untick it. Untick <b>Available</b> to cross it out. A price of $0 shows as "included". Photographer pay is what an item adds to the photographer's payout. Extra editing cost is added on top of the standard editing fee (set under Pay rules, further down this page), for example +$5 for Professional photography. Edits save when you click away.</p>
+      <h2>Services and add-ons</h2>
+      <p class="muted">These are the checkboxes on the order page. "Shows under" picks the group: What would you like done? or Add-ons. <b>Pre-checked</b> ticks it for the customer. <b>Locked</b> (with pre-checked) means they can't untick it. Untick <b>Available</b> to cross it out. To change prices, pay or editing costs, use the <b>Finances</b> tab. Edits save when you click away.</p>
       <div id="alist"></div>
-      <div class="panel" style="margin-top:20px"><h3>Add a new add-on</h3>
+      <div class="panel" style="margin-top:20px"><h3>Add a new item</h3>
         <form id="apf" class="row"><div><label for="an">Name</label><input type="text" id="an" required></div>
           <div><label for="asec">Shows under</label><select id="asec"><option value="addon">Add-ons</option><option value="main">What would you like done?</option></select></div>
           <div><label for="ap">Customer price ($)</label><input type="number" id="ap" min="0" step="0.01" required></div>
@@ -73,26 +73,33 @@
           <div><label class="check"><input type="checkbox" id="ainc"> <span>Pre-checked (included)</span></label><label class="check"><input type="checkbox" id="alock"> <span>Locked (can't be unticked)</span></label></div>
           <div><button class="btn" type="submit">Add item</button></div></form></div>
 
-      <h2 style="margin-top:40px">Pay rules</h2>
-      <p class="muted">Photographer pay = base rate + city extra charge + add-on photographer pay. Editing cost = editing fee + add-on editor pay. The base rate depends on the base photo price (the square-footage price, before add-ons). Changes apply to new orders only. Existing orders keep their saved numbers.</p>
-      <div class="panel"><form id="rf" class="row">
-        <div><label for="rEdit">Standard editing fee per job ($)</label><input type="number" id="rEdit" min="0" step="0.01" required></div>
-        <div><label for="rCut">Base price cutoff ($)</label><input type="number" id="rCut" min="0" step="0.01" required></div>
-        <div><label for="rLow">Photographer base pay at or under cutoff ($)</label><input type="number" id="rLow" min="0" step="0.01" required></div>
-        <div><label for="rHigh">Photographer base pay over cutoff ($)</label><input type="number" id="rHigh" min="0" step="0.01" required></div>
-        <div><button class="btn" type="submit">Save pay rules</button></div></form></div>
-
       <h2 style="margin-top:40px">Who offers what</h2>
       <div style="max-width:300px"><label for="xm">Photographer</label><select id="xm"></select></div>
       <p class="muted">Untick an add-on this photographer doesn't offer. Customers can only book dates when a photographer who offers every add-on they picked is free.</p>
       <div id="xlist"></div><p><button class="btn" id="saveX" type="button">Save</button></p>
     </div>
 
-    <div class="panel-tab" id="t-pricing" hidden>
-      <h2>Pricing by square footage</h2>
-      <p class="muted">Each row is a size range. The base photo price applies to homes up to that many square feet (and above the row before it). City fees and add-ons are added on top. Edits save when you click away.</p>
-      <div id="tiers"></div>
+    <div class="panel-tab" id="t-finance" hidden>
+      <h2>Finances</h2>
+      <p class="muted">All figures are estimates, before Stripe's card fees. Left over = what the customer pays, minus editing, minus the photographer.</p>
+      <h3>Booked jobs</h3>
+      <div style="max-width:300px"><label for="fp">Shoot dates</label><select id="fp"><option value="all">All time</option><option value="month">This month</option><option value="last">Last month</option><option value="year">This year</option></select></div>
+      <div id="ftotals"></div>
+      <h3 style="margin-top:40px">Photographer pay rules</h3>
+      <div style="max-width:300px"><label for="fm">Photographer</label><select id="fm"></select></div>
+      <p class="muted" id="fmNote"></p>
+      <div class="panel"><form id="rf" class="row">
+        <div><label for="rCut">Base price cutoff ($)</label><input type="number" id="rCut" min="0" step="0.01" required></div><div></div>
+        <div><label for="rLow">Base pay at or under cutoff ($)</label><input type="number" id="rLow" min="0" step="0.01" required></div>
+        <div><label for="rHigh">Base pay over cutoff ($)</label><input type="number" id="rHigh" min="0" step="0.01" required></div>
+        <div><button class="btn" type="submit">Save pay rules</button> <button class="btn ghost" type="button" id="rReset">Use standard rules</button></div></form></div>
+      <h3 style="margin-top:40px">By square footage</h3>
+      <p class="muted">Change the size, customer price or editing cost. Photographer pay follows the rules above for the person selected. Items locked onto every order are included. City charges are not: the customer pays them and they go straight to the photographer. Changes apply to new orders only.</p>
+      <div id="tiers" style="overflow-x:auto"></div>
       <p><button class="btn sm" id="addTier" type="button">Add a row</button></p>
+      <h3 style="margin-top:40px">Services and add-ons</h3>
+      <p class="muted">What each item adds. Editing cost here is on top of the square footage editing cost.</p>
+      <div id="fitems" style="overflow-x:auto"></div>
       <div class="panel" style="margin-top:20px"><h3>Check a price</h3>
         <label for="chk">Square footage</label><input type="number" id="chk" min="1" step="1" style="max-width:200px"><p id="chkOut" class="muted" aria-live="polite"></p></div>
       <div class="panel" style="margin-top:20px"><h3>Rebuild with a pattern</h3>
@@ -130,8 +137,8 @@
       <h2>Who is who</h2><div id="roles"></div>
       <h3 style="margin-top:28px">What each role can do</h3>
       <table><tbody>
-        <tr><td><b>CEO</b></td><td>Sees everything, including revenue and estimated pay (after photographer and editing costs). Manages team, areas, add-ons, coupons, and pay rules.</td></tr>
-        <tr><td><b>COO</b></td><td>Same access as the CEO, but finances show only photographer pay and editing costs.</td></tr>
+        <tr><td><b>CEO</b></td><td>Sees everything: revenue, editing, photographer pay and what is left over. Manages team, areas, services, finances and coupons.</td></tr>
+        <tr><td><b>COO</b></td><td>Same access as the CEO, including revenue and finances.</td></tr>
         <tr><td><b>Admin</b></td><td>Sees all jobs and raw-photo links, edits and reviews photos, marks jobs completed and emails customers. Sees only photographer pay. Can't edit add-ons or coupons.</td></tr>
         <tr><td><b>Photographer</b></td><td>Sees their own jobs, availability, and estimated pay. Submits raw photos for editing.</td></tr>
       </tbody></table>
@@ -146,7 +153,7 @@
 <script src="app.js"></script>
 <script>
 const g = (i) => document.getElementById(i);
-let me, members = [], orders = [], off = [], regions = [], mregs = [], coupons = [], addonRows = [], apay = [], settings = {}, excl = [], tiers = [], slots = [];
+let me, members = [], orders = [], off = [], regions = [], mregs = [], coupons = [], addonRows = [], apay = [], settings = {}, excl = [], tiers = [], slots = [], tcost = [], mpay = [];
 const jst = { y: new Date().getFullYear(), m: new Date().getMonth() }, ast = { ...jst };
 const ROLES = { ceo: "CEO", coo: "COO", admin: "Admin", photographer: "Photographer" };
 const role = () => me?.role, isMgr = () => ["ceo", "coo"].includes(role()), isStaff = () => ["ceo", "coo", "admin"].includes(role());
@@ -160,8 +167,7 @@ const stText = (s) => ({ paid: "To do", submitted: "Submitted for editing", comp
 // Finance columns shown per role. The database view already hides the rest.
 function fin() {
   const r = role();
-  if (r === "ceo") return [["Revenue", "Photographer pay", "Editing", "Est. pay"], (o) => [o.revenue_cents, o.estimated_payout_cents, o.editor_cost_cents, o.profit_cents]];
-  if (r === "coo") return [["Photographer pay", "Editing"], (o) => [o.estimated_payout_cents, o.editor_cost_cents]];
+  if (r === "ceo" || r === "coo") return [["Revenue", "Photographer pay", "Editing", "Left over"], (o) => [o.revenue_cents, o.estimated_payout_cents, o.editor_cost_cents, o.profit_cents]];
   return [[r === "admin" ? "Photographer pay" : "Est. pay"], (o) => [o.estimated_payout_cents]];
 }
 const finLine = (o) => { const [h, f] = fin(); return f(o).map((v, i) => `${h[i]} ${$(v || 0)}`).join(" · "); };
@@ -175,7 +181,7 @@ g("out").onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
 function buildTabs() {
   const T = [["jobs", "Jobs", true], ["past", "Past jobs", true], ["avail", "Availability", role() === "photographer" || isMgr()], ["pay", "Pay", true],
-    ["areas", "Team & areas", isMgr()], ["pricing", "Pricing", isMgr()], ["addons", "Services & pay", isMgr()], ["coupons", "Coupons", isMgr()], ["site", "Site", isStaff()], ["roles", "Roles", isStaff()]].filter((t) => t[2]);
+    ["areas", "Team & areas", isMgr()], ["finance", "Finances", isMgr()], ["addons", "Services", isMgr()], ["coupons", "Coupons", isMgr()], ["site", "Site", isStaff()], ["roles", "Roles", isStaff()]].filter((t) => t[2]);
   g("tabs").innerHTML = T.map((t) => `<button role="tab" data-t="${t[0]}">${t[1]}</button>`).join("");
   g("tabs").querySelectorAll("button").forEach((b) => (b.onclick = () => showTab(b.dataset.t)));
   showTab("jobs");
@@ -204,7 +210,7 @@ async function start() {
 
 async function load() {
   const mg = isMgr(), none = { data: [] };
-  const [o, t, r, mr, cp, ad, ap, ps, ex, pt, sl] = await Promise.all([
+  const [o, t, r, mr, cp, ad, ap, ps, ex, pt, sl, tc, mp] = await Promise.all([
     sb.from("staff_orders").select("*").order("due_date"),
     sb.from("time_off").select("*").order("off_date"),
     mg ? sb.from("regions").select("*").order("state").order("name") : none,
@@ -215,8 +221,12 @@ async function load() {
     mg ? sb.from("pay_settings").select("*") : none,
     mg ? sb.from("member_addon_exclusions").select("*") : none,
     mg ? sb.from("pricing_tiers").select("*").order("max_sqft") : none,
-    isStaff() ? sb.from("site_slots").select("*").order("slot") : none]);
+    isStaff() ? sb.from("site_slots").select("*").order("slot") : none,
+    mg ? sb.from("tier_costs").select("*") : none,
+    mg ? sb.from("member_pay").select("*") : none]);
   if (o.error) say("Couldn't load jobs: " + o.error.message);
+  tcost = tc.data || []; mpay = mp.data || [];
+  if (tc.error || mp.error) say("Run update_v9.sql in Supabase so editing costs and photographer pay rules can be saved.");
   orders = o.data || []; off = t.data || []; regions = r.data || []; mregs = mr.data || []; coupons = cp.data || [];
   addonRows = ad.data || []; apay = ap.data || []; excl = ex.data || []; tiers = pt.data || []; slots = sl.data || [];
   settings = Object.fromEntries((ps.data || []).map((x) => [x.key, x.value_cents]));
@@ -382,29 +392,21 @@ g("cpf").onsubmit = async (e) => {
 // ---------- Add-ons, pay, who offers what ----------
 function drawAddons() {
   if (!isMgr()) return;
-  const pay = (code) => apay.find((x) => x.addon_code === code) || { photographer_pay_cents: 0, editor_pay_cents: 0 };
-  const num = (attr, code, cents, label) => `<input type="number" min="0" step="0.01" style="width:96px" ${attr}="${esc(code)}" value="${toDollars(cents)}" aria-label="${label}">`;
   const box = (attr, code, on, label) => `<input type="checkbox" ${attr}="${esc(code)}" ${on ? "checked" : ""} aria-label="${label}">`;
-  g("alist").innerHTML = addonRows.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Name</th><th>Shows under</th><th>Customer price ($)</th><th>Photographer pay ($)</th><th>Extra editing cost ($)</th><th>Pre-checked</th><th>Locked</th><th>Available</th><th></th></tr></thead><tbody>` +
-    addonRows.map((a) => { const p = pay(a.code); return `<tr style="${a.active ? "" : "opacity:.5"}">
-      <td><input type="text" data-n="${esc(a.code)}" value="${esc(a.label)}" aria-label="Name"></td>
+  g("alist").innerHTML = addonRows.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Name</th><th>Shows under</th><th>Pre-checked</th><th>Locked</th><th>Available</th><th></th></tr></thead><tbody>` +
+    addonRows.map((a) => { return `<tr style="${a.active ? "" : "opacity:.5"}">
+      <td><input type="text" style="min-width:230px" data-n="${esc(a.code)}" value="${esc(a.label)}" aria-label="Name"></td>
       <td><select data-s="${esc(a.code)}" aria-label="Shows under"><option value="main"${a.section === "main" ? " selected" : ""}>What would you like done?</option><option value="addon"${a.section !== "main" ? " selected" : ""}>Add-ons</option></select></td>
-      <td>${num("data-p", a.code, a.price_cents, "Customer price")}</td><td>${num("data-ph", a.code, p.photographer_pay_cents, "Photographer pay")}</td><td>${num("data-ed", a.code, p.editor_pay_cents, "Extra editing cost")}</td>
       <td>${box("data-i", a.code, a.included, "Pre-checked")}</td><td>${box("data-l", a.code, a.locked, "Locked")}</td><td>${box("data-a", a.code, a.active, "Available")}</td>
       <td><button class="btn sm ghost" data-d="${esc(a.code)}">Delete</button></td></tr>`; }).join("") + "</tbody></table></div>" : '<p class="muted">Nothing here yet.</p>';
   const done = (error) => { if (error) say("Could not save. " + error.message); else { say("Saved.", "ok"); load(); } };
   const upd = async (code, patch) => done((await sb.from("addon_prices").update(patch).eq("code", code)).error);
-  const updPay = async (code, patch) => done((await sb.from("addon_pay").upsert({ addon_code: code, ...patch }, { onConflict: "addon_code" })).error);
   const warn = [];
-  if (addonRows.length && !("section" in addonRows[0])) warn.push("The database update update_v6.sql hasn't been run yet, so Shows under, Pre-checked, and Locked won't save and Professional photography won't exist.");
-  if (!Object.keys(settings).length) warn.push("The database update update_v5.sql hasn't been run (the pay rules table is empty), so pay rules won't save.");
+  if (addonRows.length && !("section" in addonRows[0])) warn.push("The database update update_v9.sql hasn't been run yet, so Shows under, Pre-checked, and Locked won't save and Professional photography won't exist.");
   if (warn.length) g("alist").insertAdjacentHTML("afterbegin", warn.map((w) => `<div class="msg err">${esc(w)}</div>`).join(""));
   const A = g("alist");
   A.querySelectorAll("[data-n]").forEach((i) => (i.onchange = () => i.value.trim() && upd(i.dataset.n, { label: i.value.trim() })));
   A.querySelectorAll("[data-s]").forEach((i) => (i.onchange = () => upd(i.dataset.s, { section: i.value })));
-  A.querySelectorAll("[data-p]").forEach((i) => (i.onchange = () => upd(i.dataset.p, { price_cents: toCents(i.value) })));
-  A.querySelectorAll("[data-ph]").forEach((i) => (i.onchange = () => updPay(i.dataset.ph, { photographer_pay_cents: toCents(i.value) })));
-  A.querySelectorAll("[data-ed]").forEach((i) => (i.onchange = () => updPay(i.dataset.ed, { editor_pay_cents: toCents(i.value) })));
   A.querySelectorAll("[data-i]").forEach((i) => (i.onchange = () => upd(i.dataset.i, { included: i.checked })));
   A.querySelectorAll("[data-l]").forEach((i) => (i.onchange = () => upd(i.dataset.l, { locked: i.checked })));
   A.querySelectorAll("[data-a]").forEach((i) => (i.onchange = () => upd(i.dataset.a, { active: i.checked })));
@@ -413,16 +415,8 @@ function drawAddons() {
     const { error } = await sb.from("addon_prices").delete().eq("code", b.dataset.d);
     if (error) say("Could not delete. " + error.message); else { say("Deleted.", "ok"); load(); }
   }));
-  g("rEdit").value = toDollars(settings.editing_fee ?? 2500); g("rCut").value = toDollars(settings.threshold ?? 13500);
-  g("rLow").value = toDollars(settings.low_rate ?? 5025); g("rHigh").value = toDollars(settings.high_rate ?? 5550);
   drawX();
 }
-g("rf").onsubmit = async (e) => {
-  e.preventDefault();
-  const rows = [["editing_fee", "rEdit"], ["threshold", "rCut"], ["low_rate", "rLow"], ["high_rate", "rHigh"]].map(([key, id]) => ({ key, value_cents: toCents(g(id).value) }));
-  const { error } = await sb.from("pay_settings").upsert(rows, { onConflict: "key" });
-  if (error) say("Could not save pay rules. " + error.message); else { say("Pay rules saved. They apply to new orders.", "ok"); load(); }
-};
 g("apf").onsubmit = async (e) => {
   e.preventDefault();
   const label = g("an").value.trim(), code = label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
@@ -448,20 +442,75 @@ g("saveX").onclick = async () => {
   if (e1 || e2) say("Could not save. " + (e1 || e2).message); else { say("Saved.", "ok"); load(); }
 };
 
-// ---------- Pricing by square footage ----------
+// ---------- Finances ----------
+const saved = (error) => { if (error) say("Could not save. " + error.message); else { say("Saved.", "ok"); load(); } };
+const std = () => ({ threshold_cents: settings.threshold ?? 13500, low_rate_cents: settings.low_rate ?? 5025, high_rate_cents: settings.high_rate ?? 5550 });
+const money = (attr, key, cents, label) => `<input type="number" min="0" step="0.01" style="width:110px" ${attr}="${esc(key)}" value="${toDollars(cents)}" aria-label="${label}">`;
+const left = (c) => `<b style="${c < 0 ? "color:var(--warn)" : ""}">${$(c)}</b>`;
+const itemPay = (code) => apay.find((x) => x.addon_code === code) || { photographer_pay_cents: 0, editor_pay_cents: 0 };
+
+function drawTotals() {
+  const now = new Date(), p = g("fp").value, key = (d) => ymd(d).slice(0, 7);
+  const pre = p === "month" ? key(now) : p === "last" ? key(new Date(now.getFullYear(), now.getMonth() - 1, 1)) : p === "year" ? String(now.getFullYear()) : "";
+  const list = orders.filter((o) => o.scheduled_date.startsWith(pre));
+  const sum = (l) => l.reduce((t, o) => [t[0] + (o.revenue_cents || 0), t[1] + (o.editor_cost_cents || 0), t[2] + (o.estimated_payout_cents || 0), t[3] + (o.profit_cents || 0)], [0, 0, 0, 0]);
+  const cells = (l) => { const t = sum(l); return `<td class="n">${l.length}</td><td class="n">${$(t[0])}</td><td class="n">${$(t[1])}</td><td class="n">${$(t[2])}</td><td class="n">${left(t[3])}</td>`; };
+  const who = [...new Set(list.map((o) => o.assigned_member_id))];
+  g("ftotals").innerHTML = `<div style="overflow-x:auto"><table><thead><tr><th></th><th class="n">Jobs</th><th class="n">Total revenue</th><th class="n">To editing</th><th class="n">To photographers</th><th class="n">Left over (CEO)</th></tr></thead><tbody>` +
+    who.map((id) => `<tr><td>${esc(nameOf(id) || "Unassigned")}</td>${cells(list.filter((o) => o.assigned_member_id === id))}</tr>`).join("") +
+    `<tr><td><b>Total</b></td>${cells(list)}</tr></tbody></table></div>`;
+}
+
 function drawPricing() {
   if (!isMgr()) return;
-  g("tiers").innerHTML = tiers.length ? `<table><thead><tr><th>Homes up to (sq ft)</th><th>Base price ($)</th><th></th></tr></thead><tbody>` +
-    tiers.map((t) => `<tr><td><input type="number" min="1" step="1" style="width:130px" data-tm="${t.max_sqft}" value="${t.max_sqft}" aria-label="Up to square feet"></td>
-      <td><input type="number" min="0" step="0.01" style="width:130px" data-tp="${t.max_sqft}" value="${toDollars(t.price_cents)}" aria-label="Base price"></td>
-      <td><button class="btn sm ghost" data-td="${t.max_sqft}">Delete</button></td></tr>`).join("") + "</tbody></table>" : '<p class="muted">No rows yet. Add one, or rebuild with a pattern below.</p>';
-  const T = g("tiers");
-  const done = (error) => { if (error) say("Could not save. " + error.message); else { say("Saved.", "ok"); load(); } };
-  T.querySelectorAll("[data-tm]").forEach((i) => (i.onchange = async () => { const v = Math.round(+i.value); if (v > 0) done((await sb.from("pricing_tiers").update({ max_sqft: v }).eq("max_sqft", +i.dataset.tm)).error); }));
-  T.querySelectorAll("[data-tp]").forEach((i) => (i.onchange = async () => done((await sb.from("pricing_tiers").update({ price_cents: toCents(i.value) }).eq("max_sqft", +i.dataset.tp)).error)));
-  T.querySelectorAll("[data-td]").forEach((b) => (b.onclick = async () => { if (confirm("Delete this row?")) done((await sb.from("pricing_tiers").delete().eq("max_sqft", +b.dataset.td)).error); }));
+  const sel = g("fm"), keep = sel.value;
+  sel.innerHTML = '<option value="">Standard (everyone else)</option>' + members.filter((m) => m.role === "photographer").map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join("");
+  sel.value = keep; if (sel.selectedIndex < 0) sel.value = "";
+  const own = mpay.find((x) => x.member_id === sel.value), rules = own || std();
+  g("fmNote").textContent = !sel.value ? "Used by every photographer who doesn't have their own rules." : own ? "This photographer has their own rules." : "This photographer uses the standard rules. Change a number and save to give them their own.";
+  g("rCut").value = toDollars(rules.threshold_cents); g("rLow").value = toDollars(rules.low_rate_cents); g("rHigh").value = toDollars(rules.high_rate_cents);
+  g("rReset").style.display = own ? "" : "none";
+  drawTotals();
+
+  const locked = addonRows.filter((a) => a.active && a.included && a.locked);
+  const add = (f) => locked.reduce((t, a) => t + f(a), 0);
+  const lockPrice = add((a) => a.price_cents), lockPay = add((a) => itemPay(a.code).photographer_pay_cents), lockEdit = add((a) => itemPay(a.code).editor_pay_cents);
+  const editOf = (t) => tcost.find((x) => x.max_sqft === t.max_sqft)?.editing_cents ?? settings.editing_fee ?? 2500;
+  g("tiers").innerHTML = tiers.length ? `<table><thead><tr><th>Homes up to (sq ft)</th><th>Base price ($)</th><th>Editing cost ($)</th><th class="n">Customer pays</th><th class="n">To editing</th><th class="n">To photographer</th><th class="n">Left over</th><th></th></tr></thead><tbody>` +
+    tiers.map((t) => {
+      const total = t.price_cents + lockPrice, edit = editOf(t) + lockEdit, pay = (t.price_cents <= rules.threshold_cents ? rules.low_rate_cents : rules.high_rate_cents) + lockPay;
+      return `<tr><td><input type="number" min="1" step="1" style="width:110px" data-tm="${t.max_sqft}" value="${t.max_sqft}" aria-label="Up to square feet"></td>
+      <td>${money("data-tp", t.max_sqft, t.price_cents, "Base price")}</td><td>${money("data-te", t.max_sqft, editOf(t), "Editing cost")}</td>
+      <td class="n">${$(total)}</td><td class="n">${$(edit)}</td><td class="n">${$(pay)}</td><td class="n">${left(total - edit - pay)}</td>
+      <td><button class="btn sm ghost" data-td="${t.max_sqft}" aria-label="Delete row" title="Delete row">✕</button></td></tr>`; }).join("") + "</tbody></table>" : '<p class="muted">No rows yet. Add one, or rebuild with a pattern below.</p>';
+
+  g("fitems").innerHTML = `<table><thead><tr><th>Item</th><th>Customer price ($)</th><th>Photographer pay ($)</th><th>Editing cost ($)</th><th class="n">Left over</th></tr></thead><tbody>` +
+    addonRows.map((a) => { const p = itemPay(a.code); return `<tr style="${a.active ? "" : "opacity:.5"}"><td>${esc(a.label)}</td>
+      <td>${money("data-p", a.code, a.price_cents, "Customer price")}</td><td>${money("data-ph", a.code, p.photographer_pay_cents, "Photographer pay")}</td><td>${money("data-ed", a.code, p.editor_pay_cents, "Editing cost")}</td>
+      <td class="n">${left(a.price_cents - p.photographer_pay_cents - p.editor_pay_cents)}</td></tr>`; }).join("") + "</tbody></table>";
+
+  const T = g("tiers"), F = g("fitems");
+  T.querySelectorAll("[data-tm]").forEach((i) => (i.onchange = async () => { const v = Math.round(+i.value); if (v > 0) saved((await sb.from("pricing_tiers").update({ max_sqft: v }).eq("max_sqft", +i.dataset.tm)).error); }));
+  T.querySelectorAll("[data-tp]").forEach((i) => (i.onchange = async () => saved((await sb.from("pricing_tiers").update({ price_cents: toCents(i.value) }).eq("max_sqft", +i.dataset.tp)).error)));
+  T.querySelectorAll("[data-te]").forEach((i) => (i.onchange = async () => saved((await sb.from("tier_costs").upsert({ max_sqft: +i.dataset.te, editing_cents: toCents(i.value) }, { onConflict: "max_sqft" })).error)));
+  T.querySelectorAll("[data-td]").forEach((b) => (b.onclick = async () => { if (confirm("Delete this row?")) saved((await sb.from("pricing_tiers").delete().eq("max_sqft", +b.dataset.td)).error); }));
+  F.querySelectorAll("[data-p]").forEach((i) => (i.onchange = async () => saved((await sb.from("addon_prices").update({ price_cents: toCents(i.value) }).eq("code", i.dataset.p)).error)));
+  const updPay = async (code, patch) => saved((await sb.from("addon_pay").upsert({ addon_code: code, ...patch }, { onConflict: "addon_code" })).error);
+  F.querySelectorAll("[data-ph]").forEach((i) => (i.onchange = () => updPay(i.dataset.ph, { photographer_pay_cents: toCents(i.value) })));
+  F.querySelectorAll("[data-ed]").forEach((i) => (i.onchange = () => updPay(i.dataset.ed, { editor_pay_cents: toCents(i.value) })));
   checkPrice();
 }
+g("fp").onchange = drawTotals;
+g("fm").onchange = () => drawPricing();
+g("rf").onsubmit = async (e) => {
+  e.preventDefault();
+  const v = { threshold_cents: toCents(g("rCut").value), low_rate_cents: toCents(g("rLow").value), high_rate_cents: toCents(g("rHigh").value) };
+  const id = g("fm").value;
+  const { error } = id ? await sb.from("member_pay").upsert({ member_id: id, ...v }, { onConflict: "member_id" })
+    : await sb.from("pay_settings").upsert([["threshold", v.threshold_cents], ["low_rate", v.low_rate_cents], ["high_rate", v.high_rate_cents]].map(([key, value_cents]) => ({ key, value_cents })), { onConflict: "key" });
+  saved(error);
+};
+g("rReset").onclick = async () => saved((await sb.from("member_pay").delete().eq("member_id", g("fm").value)).error);
 function checkPrice() {
   const sq = +g("chk").value, t = tiers.find((x) => sq <= x.max_sqft);
   g("chkOut").textContent = !(sq > 0) ? "" : t ? `${sq.toLocaleString()} sq ft falls in the "up to ${t.max_sqft.toLocaleString()}" row: base price ${$(t.price_cents)}.` : `Over ${(tiers.at(-1)?.max_sqft ?? 0).toLocaleString()} sq ft: customers are asked to contact you.`;
