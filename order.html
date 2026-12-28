@@ -21,9 +21,8 @@
       <label for="region">City</label>
       <select id="region" required><option value="">Select your city…</option></select>
       <div class="row"><div><label for="sqft">Square footage</label><input type="number" id="sqft" min="1" step="1" required></div><div></div></div>
-      <label>What would you like done?</label>
-      <label class="check locked"><input type="checkbox" checked disabled> <span>Professional photography <span class="muted">(included)</span></span></label>
-      <label>Add-ons</label><div id="addons"><p class="muted">Loading…</p></div>
+      <div id="mainWrap"><label>What would you like done?</label><div id="mainItems"></div></div>
+      <div id="addonWrap"><label>Add-ons</label><div id="addons"><p class="muted">Loading…</p></div></div>
       <label>Also shoot (choose one)</label>
       <div id="areas">
         <label class="check"><input type="checkbox" name="ea" value="basement"> <span>Basement</span></label>
@@ -54,36 +53,33 @@
   </main>
   <footer><span>© Kaleidoscope Studios Real Estate Media. Powered by Enevix</span><span class="links"><a href="mailto:kaleidoscopestudios.online@gmail.com">kaleidoscopestudios.online@gmail.com</a><a href="admin.html">Admin Access</a></span></footer>
 </div>
-
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="app.js"></script>
 <script>
-let regions = [], tiers = [], addons = [], dates = [], coupon = null, lastKey = null;
+let regions = [], items = [], dates = [], offered = null, coupon = null, lastRegion = null, lastKey = null;
+let qSeq = 0, qTimer, quoteData = null, qError = "", drawn = false, toastTimer;
 const $id = (i) => document.getElementById(i);
 const regionRow = () => regions.find((r) => r.code === $id("region").value);
 const banner = (t) => ($id("banner").innerHTML = `<div class="msg err">${esc(t)}</div>`);
 const picked = () => document.querySelector("input[name=sdate]:checked")?.value || "";
-const codes = () => [...document.querySelectorAll("#addons input:checked")].map((c) => c.value);
+const codes = () => [...document.querySelectorAll("#mainItems input:checked, #addons input:checked")].map((c) => c.value);
 const areas = () => [...document.querySelectorAll("input[name=ea]:checked")].map((c) => c.value);
 
 async function init() {
   if (CFG.SUPABASE_URL.includes("YOUR-PROJECT")) { banner("This site isn't connected to Supabase yet. Put your project URL and publishable key in config.js."); $id("addons").innerHTML = ""; return; }
-  const q = (t, o) => sb.from(t).select("*").order(o);
-  const res = await Promise.all([q("regions", "name"), q("pricing_tiers", "max_sqft"), q("addon_prices", "price_cents")]);
+  const res = await Promise.all([sb.from("regions").select("*").order("name"), sb.from("addon_prices").select("*").order("price_cents")]);
   const bad = res.find((r) => r.error);
   if (bad) { banner(`Couldn't load cities and prices (${bad.error.message}). Check config.js and that the SQL files ran in Supabase.`); $id("addons").innerHTML = ""; return; }
-  [regions, tiers, addons] = res.map((r) => r.data || []);
+  [regions, items] = res.map((r) => r.data || []);
   regions = regions.filter((r) => r.active);
   if (!regions.length) banner("No cities are set up yet. Add them in the admin portal (Team & areas).");
   const states = [...new Set(regions.map((r) => r.state))].sort();
   $id("region").innerHTML += states.map((s) => `<optgroup label="${esc(s)}">` +
     regions.filter((r) => r.state === s).map((r) => `<option value="${esc(r.code)}">${esc(r.name)}, ${esc(r.state)}</option>`).join("") + "</optgroup>").join("");
-  // Unavailable add-ons stay visible but crossed out.
-  $id("addons").innerHTML = addons.map((a) => a.active
-    ? `<label class="check" data-code="${esc(a.code)}"><input type="checkbox" value="${esc(a.code)}"> <span>${esc(a.label)} (+${$(a.price_cents)})</span></label>`
-    : `<label class="check off"><input type="checkbox" disabled> <span><s>${esc(a.label)}</s> (unavailable)</span></label>`).join("");
+  drawItems(); drawn = true;
   const p = new URLSearchParams(location.search);
   if (p.get("success")) $id("banner").innerHTML = '<div class="msg ok">Payment received. Check your email for confirmation.</div>';
   if (p.get("canceled")) $id("banner").innerHTML = '<div class="msg err">Payment canceled. Your order was not placed.</div>';
@@ -91,19 +87,41 @@ async function init() {
   render();
 }
 
+// "What would you like done?" and "Add-ons" come from the admin portal. Anything no photographer in the city can do is crossed out.
+function drawItems() {
+  const keep = new Set(codes()), rg = regionRow();
+  const one = (a) => {
+    let why = "";
+    if (!a.active) why = "unavailable";
+    else if (rg && ((a.code === "drone" && !rg.drone_allowed) || (offered && !offered.has(a.code)))) why = "not available in your selected city";
+    if (why) return `<label class="check off"><input type="checkbox" disabled> <span><s>${esc(a.label)}</s> <em>(${why})</em></span></label>`;
+    const lock = a.included && a.locked, on = lock || (drawn ? keep.has(a.code) : a.included);
+    const price = a.price_cents > 0 ? ` (+${$(a.price_cents)})` : a.included ? ' <span class="muted">(included)</span>' : "";
+    return `<label class="check${lock ? " locked" : ""}"><input type="checkbox" value="${esc(a.code)}" ${on ? "checked" : ""} ${lock ? "disabled" : ""}> <span>${esc(a.label)}${price}</span></label>`;
+  };
+  const main = items.filter((a) => a.section === "main"), add = items.filter((a) => a.section !== "main");
+  $id("mainItems").innerHTML = main.map(one).join(""); $id("mainWrap").hidden = !main.length;
+  $id("addons").innerHTML = add.map(one).join(""); $id("addonWrap").hidden = !add.length;
+}
+
+async function loadRegion() {
+  offered = null; const rg = regionRow();
+  if (rg) { const { data } = await sb.rpc("region_addons", { p_region: rg.code }); if (data) offered = new Set(data.map((r) => r.addon_code)); }
+  drawItems();
+}
+
 async function onInput(e) {
+  $id("err").innerHTML = "";
   if (e.target.name === "ea") {                       // N/A is exclusive
     const na = document.querySelector("input[name=ea][value=na]");
     if (e.target === na && na.checked) document.querySelectorAll("input[name=ea]:not([value=na])").forEach((c) => (c.checked = false));
     else if (e.target !== na && e.target.checked) na.checked = false;
   }
-  const rg = regionRow();
-  document.querySelectorAll("#addons label[data-code]").forEach((l) => {     // hide region-restricted add-ons
-    const off = l.dataset.code === "drone" && rg && !rg.drone_allowed;
-    l.style.display = off ? "none" : ""; if (off) l.querySelector("input").checked = false;
-  });
-  const key = $id("region").value + "|" + codes().join(",");
-  if (key !== lastKey) { lastKey = key; await loadDates(); }   // dates depend on city + chosen add-ons
+  const r = $id("region").value;
+  if (r !== lastRegion) { lastRegion = r; await loadRegion(); }
+  const key = r + "|" + codes().join(",");
+  if (key !== lastKey) { lastKey = key; await loadDates(); scheduleQuote(); }
+  if (["sqft", "region"].includes(e.target.id) || e.target.name === "sdate") scheduleQuote();
   render();
 }
 
@@ -112,39 +130,47 @@ async function loadDates() {
   if (rg) { const { data } = await sb.rpc("available_dates", { p_region: rg.code, p_from: tomorrowET(), p_days: 30, p_addons: codes() }); dates = (data || []).slice(0, 7); }
   const el = $id("dates");
   if (!rg) el.innerHTML = '<p class="muted">Pick your city to see available dates.</p>';
-  else if (!dates.length) el.innerHTML = '<p class="muted">No dates are open in the next 30 days for that city and add-on choice. Please contact us.</p>';
+  else if (!dates.length) el.innerHTML = '<p class="muted">No dates are open in the next 30 days for that city and choice of services. Please contact us.</p>';
   else el.innerHTML = '<div class="dates">' + dates.map((d) => `<label class="dpick"><input type="radio" name="sdate" value="${d.day}" ${d.day === keep ? "checked" : ""}><span>${new Date(d.day + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</span></label>`).join("") + "</div>";
 }
 
-const couponOff = (sub) => !coupon ? 0 : Math.max(0, Math.min(coupon.kind === "percent" ? Math.round(sub * coupon.value / 100) : coupon.value, sub - 50));
+// The price comes from the server, from the same code that builds the Stripe checkout.
+function scheduleQuote() { clearTimeout(qTimer); qTimer = setTimeout(refreshQuote, 250); }
+async function refreshQuote() {
+  const seq = ++qSeq, sq = +$id("sqft").value, rg = regionRow(), day = picked() || dates[0]?.day;
+  if (!rg || !(sq > 0) || !day) { quoteData = null; qError = ""; render(); return; }
+  const { data, error } = await sb.functions.invoke("quote", { body: { region_code: rg.code, sqft: sq, scheduled_date: day, addons: codes(), coupon_code: coupon ? coupon.code : "" } });
+  if (seq !== qSeq) return;
+  if (data?.lines) { quoteData = data; qError = ""; }
+  else { quoteData = null; qError = "Could not calculate your price."; try { qError = (await error.context.json()).error || qError; } catch {} }
+  render();
+}
 
-function quote() {
-  const sq = +$id("sqft").value, rg = regionRow(), sel = picked(), lines = []; let err = "";
-  const row = dates.find((d) => d.day === sel) || dates[0];
-  const tier = tiers.find((t) => sq <= t.max_sqft);
-  if (sq > 0 && !tier) err = `Homes over ${tiers.at(-1).max_sqft.toLocaleString()} sqft need a custom quote. Email kaleidoscopestudios.online@gmail.com.`;
-  if (tier) lines.push([`Photos & editing (up to ${tier.max_sqft.toLocaleString()} sqft)`, tier.price_cents]);
-  if (tier && row?.upcharge_cents) lines.push([`Service area fee (${rg.name})`, row.upcharge_cents]);
-  codes().forEach((c) => { const a = addons.find((x) => x.code === c); if (a) lines.push([a.label, a.price_cents]); });
-  const sub = lines.reduce((s, l) => s + l[1], 0), disc = tier ? couponOff(sub) : 0;
-  if (disc) lines.push([`Coupon ${coupon.code}`, -disc]);
-  return { lines, total: sub - disc, err };
+function paintSummary() {
+  const el = $id("lines");
+  if (qError) { el.innerHTML = `<div class="msg err">${esc(qError)}</div>`; return; }
+  if (!quoteData) { el.innerHTML = '<p class="muted">Add your city, size, and a date to see your price.</p>'; return; }
+  const L = quoteData.lines.map((l) => `<div class="line"><span>${esc(l.label)}</span><span>${$(l.cents)}</span></div>`);
+  if (quoteData.discount > 0) L.push(`<div class="line"><span>Coupon ${esc(quoteData.couponCode)}</span><span>${$(-quoteData.discount)}</span></div>`);
+  L.push(`<div class="line total"><span>Total</span><span>${$(quoteData.total)}</span></div>`);
+  if (!picked()) L.push('<p class="muted">Based on the earliest open date. Pick your date to confirm.</p>');
+  el.innerHTML = L.join("");
 }
 
 function missing() {
   const m = [], sq = +$id("sqft").value;
   if (!$id("address").value.trim()) m.push("Jobsite address");
   if (!$id("region").value) m.push("City");
-  if (!(sq > 0)) m.push("Square footage"); else if (!tiers.find((t) => sq <= t.max_sqft)) m.push("Square footage (too large, contact us)");
+  if (!(sq > 0)) m.push("Square footage");
   if (!areas().length) m.push("Basement / garage choice");
   if (!$id("access").value.trim()) m.push("How we access the property");
   if (!picked()) m.push("Shoot date");
   if (!$id("name").value.trim()) m.push("Your name");
   if (!/^\S+@\S+\.\S+$/.test($id("email").value)) m.push("A valid email");
   if (!$id("agree").checked) m.push("Agree to the Terms & Conditions");
+  if (qError && !m.length) m.push("Fix the price problem shown on the right");
   return m;
 }
-let toastTimer;
 function toast(list) {
   const t = $id("toast");
   t.innerHTML = "<b>Still needed:</b><ul>" + list.map((x) => `<li>${esc(x)}</li>`).join("") + "</ul>";
@@ -152,25 +178,23 @@ function toast(list) {
 }
 
 function render() {
-  const q = quote();
-  $id("lines").innerHTML = q.lines.length
-    ? q.lines.map((l) => `<div class="line"><span>${esc(l[0])}</span><span>${$(l[1])}</span></div>`).join("") + `<div class="line total"><span>Total</span><span>${$(q.total)}</span></div>`
-    : '<p class="muted">Add your city, size, and a date to see your price.</p>';
-  $id("err").innerHTML = q.err ? `<div class="msg err">${esc(q.err)}</div>` : "";
+  paintSummary();
   const off = missing().length > 0; $id("pay").classList.toggle("is-off", off); $id("pay").setAttribute("aria-disabled", off);
 }
 $id("agree").addEventListener("change", render);
 
 $id("applyCoupon").onclick = async () => {
   const code = $id("coupon").value.trim(); coupon = null;
-  if (!code) { $id("couponMsg").textContent = ""; render(); return; }
-  const { data } = await sb.rpc("check_coupon", { p_code: code });
-  coupon = data?.[0] || null;
-  $id("couponMsg").textContent = coupon ? `Coupon ${coupon.code} applied.` : "That code isn't valid or has expired.";
-  render();
+  if (code) { const { data } = await sb.rpc("check_coupon", { p_code: code }); coupon = data?.[0] || null; }
+  $id("couponMsg").textContent = !code ? "" : coupon ? `Coupon ${coupon.code} applied.` : "That code isn't valid or has expired.";
+  scheduleQuote();
 };
-$id("coupon").addEventListener("input", () => { if (coupon) { coupon = null; $id("couponMsg").textContent = ""; render(); } });
+$id("coupon").addEventListener("input", () => { if (coupon) { coupon = null; $id("couponMsg").textContent = ""; scheduleQuote(); } });
 $id("coupon").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $id("applyCoupon").click(); } });
+
+function resetPay() { $id("pay").disabled = false; $id("pay").textContent = "Continue to payment"; render(); }
+// Coming back from Stripe with the browser's Back button restores the page as it was; put the button back to normal.
+window.addEventListener("pageshow", resetPay);
 
 $id("f").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -184,7 +208,7 @@ $id("f").addEventListener("submit", async (e) => {
   let m = "Something went wrong. Try again.";
   try { m = (await error.context.json()).error || m; } catch {}
   $id("err").innerHTML = `<div class="msg err">${esc(m)}</div>`;
-  $id("pay").disabled = false; $id("pay").textContent = "Continue to payment"; render();
+  resetPay();
 });
 init();
 </script>

@@ -17,12 +17,14 @@
       <p>Professional photography, twilight, drone, virtual staging, and video for agents. Book online, get your edited photos back by the date you need them.</p>
       <p><a class="btn" href="order.html">Get a price and book</a></p>
     </div>
-    <img src="logo.png" alt="Line drawing of a modern house, the Kaleidoscope Studios logo">
+    <img src="logo-hero.png" width="1184" height="860" alt="Line drawing of a modern house, the Kaleidoscope Studios logo">
   </header>
 
-  <!-- Replace these three frames with your real portfolio images -->
-  <div class="shots" aria-label="Portfolio">
-    <div class="shot">Living room, natural light</div><div class="shot">Twilight exterior</div><div class="shot">Aerial view</div>
+  <!-- Photos and captions are edited in the admin portal (Site tab) -->
+  <div class="shots" id="shots" aria-label="Portfolio">
+    <figure class="shot"><figcaption>Living room, natural light</figcaption></figure>
+    <figure class="shot"><figcaption>Twilight exterior</figcaption></figure>
+    <figure class="shot"><figcaption>Aerial view</figcaption></figure>
   </div>
 
   <section class="services">
@@ -33,5 +35,20 @@
   </section>
   <footer><span>© Kaleidoscope Studios Real Estate Media. Powered by Enevix</span><span class="links"><a href="mailto:kaleidoscopestudios.online@gmail.com">kaleidoscopestudios.online@gmail.com</a><a href="admin.html">Admin Access</a></span></footer>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script>
+(async () => {
+  try {
+    const { data } = await sb.from("site_slots").select("*").order("slot");
+    if (!data || !data.length) return;
+    document.getElementById("shots").innerHTML = data.map((s) => {
+      const url = s.image_path ? sb.storage.from("site-images").getPublicUrl(s.image_path).data.publicUrl : "";
+      return `<figure class="shot">${url ? `<img src="${esc(url)}" alt="${esc(s.caption)}" loading="lazy">` : ""}<figcaption>${esc(s.caption)}</figcaption></figure>`;
+    }).join("");
+  } catch (e) { /* keep the built-in frames */ }
+})();
+</script>
 </body>
 </html>
